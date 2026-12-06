@@ -82,15 +82,15 @@ pub fn build_voice_edit_prompt(cfg: &AppConfig) -> String {
 fn build_generation_config(model: &str, max_tokens: u32) -> Value {
     let lower = model.to_lowercase();
     if lower.contains("flash-lite") {
-        // gemini-3.5-flash-lite defaults to MINIMAL thinking & ignores temperature
+        // gemini-3.5-flash-lite / gemini-flash-lite-latest: minimal thinking for lowest latency
         json!({
             "maxOutputTokens": max_tokens,
             "thinkingConfig": {
                 "thinkingLevel": "MINIMAL"
             }
         })
-    } else if lower.contains("gemini-3") || lower.contains("gemini-4") {
-        // gemini-3.8-flash supports LOW/MEDIUM/HIGH (not MINIMAL)
+    } else if lower.contains("gemini-3") || lower.contains("gemini-4") || lower.contains("latest") {
+        // gemini-3.8-flash / gemini-flash-latest: LOW thinking for fast response
         json!({
             "temperature": 0.2,
             "maxOutputTokens": max_tokens,
@@ -131,7 +131,7 @@ impl GeminiClient {
     /// eliminating ~200-400ms of connection setup latency when recording ends.
     pub fn prewarm(&self) {
         let http = self.http.clone();
-        tokio::spawn(async move {
+        tauri::async_runtime::spawn(async move {
             let _ = http
                 .head("https://generativelanguage.googleapis.com/")
                 .timeout(Duration::from_secs(3))
@@ -326,10 +326,10 @@ impl GeminiClient {
         &self,
         api_key: &str,
         model: &str,
-        body: Value,
+        mut body: Value,
     ) -> Result<String, String> {
         let url = format!("{API_BASE}/models/{model}:generateContent?key={api_key}");
-        let resp = self
+        let mut resp = self
             .http
             .post(&url)
             .json(&body)
@@ -337,11 +337,33 @@ impl GeminiClient {
             .await
             .map_err(|e| format!("Network error: {e}"))?;
 
-        let status = resp.status();
-        let data: Value = resp
+        let mut status = resp.status();
+        let mut data: Value = resp
             .json()
             .await
             .map_err(|e| format!("Invalid API response: {e}"))?;
+
+        // Fallback cleanly if a specific model rejects thinkingConfig
+        if status.as_u16() == 400 {
+            let msg = data["error"]["message"].as_str().unwrap_or("");
+            if msg.to_lowercase().contains("thinking") {
+                if let Some(gen_cfg) = body.get_mut("generationConfig").and_then(|v| v.as_object_mut()) {
+                    gen_cfg.remove("thinkingConfig");
+                }
+                resp = self
+                    .http
+                    .post(&url)
+                    .json(&body)
+                    .send()
+                    .await
+                    .map_err(|e| format!("Network error: {e}"))?;
+                status = resp.status();
+                data = resp
+                    .json()
+                    .await
+                    .map_err(|e| format!("Invalid API response: {e}"))?;
+            }
+        }
 
         if !status.is_success() {
             let msg = data["error"]["message"]

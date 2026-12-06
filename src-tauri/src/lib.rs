@@ -510,9 +510,13 @@ pub fn run() {
             });
             *app_state.hotkeys.lock() = Some(hk_manager);
 
-            // If no API key yet, open Settings on AI tab; otherwise stay quietly in tray
+            // Show Settings window on launch (unless --background is passed) so clicking the
+            // Desktop/Start Menu shortcut always gives immediate visual confirmation.
+            let start_hidden = std::env::args().any(|a| a == "--background");
             if needs_key {
                 open_settings_window(&handle, "ai");
+            } else if !start_hidden {
+                open_settings_window(&handle, "general");
             }
 
             Ok(())

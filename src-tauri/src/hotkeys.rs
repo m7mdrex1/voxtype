@@ -46,13 +46,28 @@ impl GlobalHotkeyManager {
     where
         F: Fn(HotkeyEvent) + Send + Sync + 'static,
     {
+        // Dispatch hotkey callbacks on a dedicated worker thread so the OS keyboard hook
+        // returns immediately (< 10 microseconds) and never blocks or gets unhooked by Windows.
+        let (ev_tx, ev_rx) = std::sync::mpsc::channel::<HotkeyEvent>();
+        let cb_arc: Arc<dyn Fn(HotkeyEvent) + Send + Sync> = Arc::new(callback);
+        std::thread::Builder::new()
+            .name("voxtype-hotkey-dispatch".into())
+            .spawn(move || {
+                while let Ok(ev) = ev_rx.recv() {
+                    cb_arc(ev);
+                }
+            })
+            .expect("failed to spawn hotkey dispatch thread");
+
         let state = Arc::new(Mutex::new(HookState {
             dictate_keys: parse_hotkey(dictate_hotkey),
             edit_keys: parse_hotkey(edit_hotkey),
             pressed: HashSet::new(),
             dictate_active: false,
             edit_active: false,
-            callback: Arc::new(callback),
+            callback: Arc::new(move |ev| {
+                let _ = ev_tx.send(ev);
+            }),
         }));
         let suspended = Arc::new(AtomicBool::new(false));
 
