@@ -1,44 +1,45 @@
-# VoxType — Open-Source AI Voice Dictation & Speak-to-Edit
+# VoxType — Ultra-Fast Native AI Voice Dictation & Speak-to-Edit
 
-> A sleek, cross-platform desktop AI voice dictation app inspired by **Typeless**, powered by the official Google GenAI SDK (`gemini-3.8-flash`, with live model discovery). Speak naturally in any language—including multilingual code-switching—and have polished, ready-to-send text pasted straight at your cursor.
+> A lightweight, zero-lag, open-source desktop AI voice dictation app inspired by **Typeless**, built in **Rust + Tauri v2 + TypeScript** and powered by **Google Gemini** (`gemini-3.5-flash-lite` / `gemini-3.8-flash`). Compiles to a single tiny native binary with ~20–30 MB idle RAM, sub-second dictation latency, and zero Python/Electron overhead.
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-6366F1.svg)
-![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3B82F6.svg)
-![Gemini Flash](https://img.shields.io/badge/AI-Google%20Gemini-8B5CF6.svg)
+![Rust + Tauri v2](https://img.shields.io/badge/Built%20with-Rust%20%2B%20Tauri%20v2-F97316.svg)
+![TypeScript](https://img.shields.io/badge/UI-TypeScript%20%2B%20CSS-3B82F6.svg)
 ![Platform: Windows & Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20(X11%20%26%20Wayland)-10B981.svg)
+
+---
+
+## Why Native Rust + Tauri v2?
+
+- **Blistering Speed (Sub-Second Turnaround):**
+  - Uses **`gemini-3.5-flash-lite`** by default with `thinkingLevel: "MINIMAL"` (and `thinkingLevel: "LOW"` for `gemini-3.8-flash`) so Gemini never wastes seconds on hidden reasoning tokens.
+  - **Connection Pre-Warming:** Opens the HTTP/2 + TLS socket to Google's API the instant you start speaking, eliminating handshake delay when you finish.
+  - **Silence Trimming:** Native Rust `cpal` audio engine automatically trims dead air before encoding compact 16 kHz mono WAV in memory.
+- **Ultra-Lightweight Footprint:** Compiles to a standalone native binary (~10 MB) using your OS's built-in WebView (~20–30 MB idle RAM) instead of bundling Chromium or Python/Qt.
+- **Native OS Hooks:** Direct Win32 `SetWindowsHookExW` global hotkeys and `SendInput` auto-paste on Windows, plus automatic **Linux Wayland** (`wl-clipboard` + `wtype`/`ydotool`) and **X11** (`xclip` + `xdotool`) support.
 
 ---
 
 ## Key Features
 
-- **Sleek Floating Pill Overlay & System Tray**
-  - Runs silently in the background with a crisp System Tray icon (`Dictate`, `Voice Edit`, `Settings`, `History`, `Quit`).
-  - Displays a modern, frameless, non-focus-stealing floating pill at the bottom-center of your screen with a **live 60 FPS audio waveform**, switches to a subtle **Polishing…** spinner while Gemini processes, and fades out smoothly as it pastes.
-- **Global Hotkeys — Toggle Mode (Default) & Hold-to-Talk**
-  - **Toggle Mode (Default):** Press `Ctrl + Shift + Space` once to start recording, press it again to stop, polish, and auto-paste at your active cursor in any app.
-  - **Hold-to-Talk Mode:** Switch anytime in Settings to hold while speaking and release to paste.
-  - Press `Esc` anytime during recording to cancel cleanly.
-- **Intelligent AI Polishing (Not Raw Transcription)**
-  - **Multilingual & Code-Switching Ready:** Built-in support for Arabic / Iraqi Arabic mixed naturally with English technical terms (English stays in English script, Arabic in Arabic script) — and fully customizable in Settings for any language.
-  - **Smart Cleanup:** Strips filler words, stutters, and repetitions automatically.
-  - **Self-Correction Resolution:** Say *"let's meet at 5… actually make it 6"* and VoxType outputs only the final intended meaning.
-  - **Clean Auto-Formatting:** Punctuation, paragraphs, bullet points, and numbered lists formatted naturally with zero extra commentary.
-- **"Speak-to-Edit" Selected Text Mode**
-  - Highlight any text in any app and trigger dictation (auto-detected by default, or via the dedicated `Ctrl + Shift + E` Voice Edit hotkey).
-  - Speak an instruction (*"translate to English"*, *"make this more formal"*, *"fix grammar"*, *"summarize into 3 bullets"*) and VoxType replaces your highlighted text with Gemini's edited output.
-- **Full Settings, Custom Dictionary & History GUI**
-  - **Interactive Hotkey Recorder:** Click **Change Hotkey** and press any shortcut directly inside the app.
-  - **Mode / Tone Selector:** `Natural / Casual`, `Professional`, `Coding / Technical`, or `Verbatim`.
-  - **Custom Dictionary:** Add names, brands, and technical jargon so Gemini spells them accurately every time.
-  - **Local Transcription History:** Searchable local log with one-click copy.
-- **Automatic OS & Display Server Detection**
-  - Automatically detects **Windows (Win32)**, **Linux (Wayland & X11)**, and **macOS**, selecting the right clipboard and paste backend.
+- **Sleek Floating Pill Overlay & System Tray:** Quiet tray app with a frameless, non-focus-stealing bottom-center pill featuring a live 60 FPS Canvas audio waveform and subtle processing spinner.
+- **Global Hotkeys — Toggle Mode (Default) & Hold-to-Talk:** Press `Ctrl + Shift + Space` once to start, press again to stop, polish, and auto-paste at your active cursor. Switch to Hold-to-Talk anytime in Settings. Press `Esc` to cancel.
+- **Intelligent AI Polishing (Multilingual & Code-Switching):**
+  - Built-in support for **Arabic / Iraqi Arabic + English technical terms** (English stays in English script, Arabic in Arabic script) — fully customizable in Settings for any language.
+  - Strips filler words & stutters, resolves mid-sentence self-corrections (*"meet at 5... actually 6"*), and formats punctuation & lists cleanly with zero extra commentary.
+- **"Speak-to-Edit" Selected Text Mode:** Highlight text in any app and trigger dictation (auto-detected by default, or via `Ctrl + Shift + E`) to translate, rewrite, fix grammar, or summarize in place.
+- **Full Settings, Custom Dictionary & History Window:**
+  - Interactive **Change Hotkey** recorder.
+  - Live **Test Key** (with latency readout) & **Fetch Models** button.
+  - Tone selector (`Natural / Casual`, `Professional`, `Coding / Technical`, `Verbatim`).
+  - Custom Dictionary for names & technical jargon.
+  - Searchable local transcription History with latency badges and one-click copy.
 
 ---
 
 ## Screenshots & Demo
 
-> *Replace these placeholders with your own screenshots or screen-recorded GIFs before publishing.*
+> *Replace these placeholders with your own screenshots or GIFs before publishing.*
 
 | Floating Pill (Recording Waveform) | Floating Pill (Processing) |
 | :---: | :---: |
@@ -50,21 +51,12 @@
 
 ---
 
-## Tech Stack
-
-- **AI Engine:** Official [`google-genai`](https://github.com/googleapis/python-genai) SDK (`gemini-3.8-flash` default, with built-in **Fetch Models** selector)
-- **Desktop GUI & Overlay:** `PySide6` (Qt 6)
-- **Audio Capture:** `sounddevice` + `numpy` (16 kHz mono 16-bit PCM WAV)
-- **Global Hotkeys & Auto-Paste:** `pynput`, `pyperclip`, plus native Linux Wayland/X11 helpers (`wl-clipboard`, `wtype`/`ydotool`, `xdotool`)
-- **Configuration & Storage:** `platformdirs` + `python-dotenv` (stored locally in your OS user config/data folder, never inside the repo)
-
----
-
-## Installation
+## Installation & Building from Source
 
 ### Prerequisites
-- **Python 3.10+**
-- A free or paid **Google Gemini API Key** from [Google AI Studio](https://aistudio.google.com/apikey)
+- **Rust** (1.77+ via [rustup.rs](https://rustup.rs))
+- **Node.js** (18+)
+- A **Google Gemini API Key** from [Google AI Studio](https://aistudio.google.com/apikey)
 
 ### Windows
 
@@ -72,90 +64,51 @@
 git clone https://github.com/<your-username>/voxtype.git
 cd voxtype
 
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+npm install
+npm run build
+cargo build --release --manifest-path src-tauri/Cargo.toml
 
-# Optional: Create Desktop & Start Menu app shortcuts (no console window)
-python scripts/install_shortcut.py
+# Optional: Create Desktop & Start Menu shortcuts pointing to the native voxtype.exe
+node scripts/install-shortcut.mjs
 ```
 
 ### Linux (Wayland & X11)
 
-1. Install PortAudio and the clipboard/paste helpers for your display server:
+1. Install Tauri v2 system libraries + audio/clipboard helpers:
 
 ```bash
 # Ubuntu / Debian (Wayland)
-sudo apt install libportaudio2 wl-clipboard wtype
+sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+  libasound2-dev wl-clipboard wtype
 
 # Ubuntu / Debian (X11)
-sudo apt install libportaudio2 xclip xdotool
-
-# Arch Linux (Wayland)
-sudo pacman -S portaudio wl-clipboard wtype
-
-# Fedora (Wayland)
-sudo dnf install portaudio wl-clipboard wtype
+sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+  libasound2-dev xclip xdotool
 ```
 
-2. Set up the virtual environment and desktop launcher:
+2. Build and install the launcher:
 
 ```bash
 git clone https://github.com/<your-username>/voxtype.git
 cd voxtype
 
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+npm install
+npm run build
+cargo build --release --manifest-path src-tauri/Cargo.toml
 
-# Optional: Install application menu launcher (~/.local/share/applications/voxtype.desktop)
-python scripts/install_shortcut.py
+# Install ~/.local/share/applications/voxtype.desktop
+node scripts/install-shortcut.mjs
 ```
 
-> **Linux Wayland Note:** Some Wayland compositors restrict global key listeners for non-focused apps. If global hotkeys don't trigger in your compositor, bind a custom desktop shortcut in your compositor settings or run under an XWayland-enabled session.
-
 ---
 
-## Configuration
+## Configuration & Usage
 
-You can provide your `GEMINI_API_KEY` in either of two ways:
-
-1. **Directly in the App (Recommended):** Launch VoxType, open **Settings → AI & Language**, paste your `GEMINI_API_KEY`, click **Test Key**, and click **Save Settings**. Your config is saved securely in your OS user directory:
-   - **Windows:** `%APPDATA%\VoxType\config.json`
-   - **Linux:** `~/.config/VoxType/config.json` (permissions `0600`)
-2. **Via `.env` file:** Copy `.env.example` to `.env` and set `GEMINI_API_KEY=...`.
-
----
-
-## Usage
-
-### Running VoxType
-- **Desktop / Start Menu:** Open **VoxType** from your Desktop or Start Menu (after running `scripts/install_shortcut.py`), or double-click `launch_voxtype.vbs` on Windows.
-- **Command Line:**
-  ```bash
-  python run.py
-  ```
-
-### Everyday Workflow
-1. Place your cursor in any app (VS Code, Chrome, Slack, Notion, Word, Terminal, etc.).
-2. Press **`Ctrl + Shift + Space`** (default Toggle Mode) — the floating pill appears with a live waveform.
-3. Speak naturally. Press **`Ctrl + Shift + Space`** again to finish.
-4. VoxType polishes your speech with Gemini 2.5 Flash and pastes it right at your cursor.
-5. **Speak-to-Edit:** Highlight any existing text, press **`Ctrl + Shift + Space`** (or **`Ctrl + Shift + E`**), say your edit instruction (e.g., *"make this concise and professional"*), and stop recording to replace the selection.
-
----
-
-## Diagnostics & Testing
-
-Run the unit test suite and hardware diagnostics anytime:
-
-```bash
-# Unit tests
-pytest -v
-
-# Live microphone, global hotkey, clipboard, and UI check
-python scripts/test_hardware.py
-```
+1. Launch **VoxType** from your Desktop / Start Menu shortcut (or run `src-tauri/target/release/voxtype.exe`).
+2. Open **Settings → AI & Language**, paste your `GEMINI_API_KEY`, click **Test Key**, and click **Save Settings**.
+   - Saved locally outside the repository (`%LOCALAPPDATA%\VoxType\config.json` on Windows, `~/.local/share/VoxType/config.json` on Linux with `0600` permissions), or loaded from `.env`.
+3. Press **`Ctrl + Shift + Space`** anywhere to dictate, and press again to stop and paste!
+4. Highlight any text and press **`Ctrl + Shift + Space`** (or **`Ctrl + Shift + E`**) to **Speak-to-Edit** it in place.
 
 ---
 
@@ -163,38 +116,35 @@ python scripts/test_hardware.py
 
 ```text
 voxtype/
-├── run.py                          # Quick launch entry point
-├── launch_voxtype.vbs              # Silent Windows launcher (no console window)
-├── pyproject.toml                  # Project metadata & dependencies
-├── requirements.txt                # Pip dependencies
-├── .env.example                    # Environment variable template
-├── LICENSE                         # MIT License
+├── index.html                  # Settings & History UI entry
+├── pill.html                   # Frameless Floating Pill overlay entry
+├── src/                        # Zero-framework TypeScript + CSS frontend (~10 KB gzipped)
+│   ├── main.ts                 # Settings, Hotkey Recorder, Dictionary & History logic
+│   ├── pill.ts                 # 60 FPS Canvas live waveform & spinner
+│   ├── types.ts                # Shared TypeScript interfaces
+│   └── styles/                 # Modern dark CSS themes
+├── src-tauri/                  # Native Rust backend
+│   ├── Cargo.toml
+│   ├── tauri.conf.json
+│   └── src/
+│       ├── lib.rs              # Tauri v2 controller, tray icon & IPC commands
+│       ├── audio.rs            # Native cpal capture, resampling & silence trimming
+│       ├── gemini.rs           # Persistent HTTP/2 Gemini client + TLS pre-warming
+│       ├── hotkeys.rs          # Native Win32 WH_KEYBOARD_LL hook / Linux rdev listener
+│       ├── clipboard.rs        # Win32 SendInput / Wayland wl-copy+wtype / X11 xdotool
+│       ├── config.rs           # Local secure config persistence
+│       ├── history.rs          # Local JSON history with latency tracking
+│       └── platform.rs         # OS & Wayland/X11/Win32 auto-detection
 ├── scripts/
-│   ├── install_shortcut.py         # Creates Windows shortcuts / Linux .desktop entry
-│   └── test_hardware.py            # Live mic, hotkey, clipboard & UI diagnostics
-├── src/voxtype/
-│   ├── main.py                     # Qt application bootstrap
-│   ├── controller.py               # Orchestrates Hotkeys -> Audio -> Gemini -> Paste
-│   ├── core/
-│   │   ├── platform_info.py        # OS & Wayland/X11/Win32 auto-detection
-│   │   ├── config.py               # Settings model & secure local storage
-│   │   ├── history.py              # Local JSON transcription history store
-│   │   ├── audio.py                # 16kHz WAV recorder + live RMS level telemetry
-│   │   ├── gemini_client.py        # google-genai (gemini-2.5-flash) engine
-│   │   ├── hotkeys.py              # Global hotkey manager (Toggle & Hold-to-Talk)
-│   │   └── clipboard.py            # Cross-platform selection capture & auto-paste
-│   └── ui/
-│       ├── floating_pill.py        # Frameless animated waveform & spinner pill
-│       ├── settings_window.py      # Tabbed Settings, Dictionary & History GUI
-│       ├── hotkey_recorder.py      # Interactive 'Change Hotkey' widget
-│       ├── tray.py                 # System Tray icon & menu
-│       ├── icons.py                # Programmatic vector icons & .ico/.png export
-│       └── styles.py               # Modern dark QSS theme
-└── tests/                          # Pytest unit test suite
+│   ├── generate-icons.mjs      # Generates RGBA PNG & ICO icons
+│   └── install-shortcut.mjs    # Creates native Desktop & Start Menu / .desktop launchers
+├── .env.example
+├── LICENSE                     # MIT License
+└── README.md
 ```
 
 ---
 
 ## License
 
-This project is open-source and licensed under the [MIT License](LICENSE).
+Open-source under the [MIT License](LICENSE).

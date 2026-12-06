@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VoxType — Settings & History</title>
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="header">
+        <div>
+          <h1 class="title">VoxType</h1>
+          <p class="subtitle">Native AI Voice Dictation &amp; Speak-to-Edit powered by Google Gemini</p>
+        </div>
+        <span id="platform-badge" class="badge">Detecting OS…</span>
+      </header>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="general">General &amp; Hotkeys</button>
+        <button class="tab" data-tab="ai">AI &amp; Language</button>
+        <button class="tab" data-tab="dictionary">Custom Dictionary</button>
+        <button class="tab" data-tab="history">History</button>
+      </nav>
+
+      <main class="content">
+        <!-- Tab 1: General & Hotkeys -->
+        <section id="tab-general" class="panel active">
+          <div class="card">
+            <h2>Global Hotkeys</h2>
+            <div class="field-row">
+              <label>Dictation Hotkey</label>
+              <div class="hotkey-box">
+                <span id="dictate-hk-display" class="hotkey-pill">Ctrl + Shift + Space</span>
+                <button id="dictate-hk-btn" class="btn">Change Hotkey</button>
+              </div>
+            </div>
+            <div class="field-row">
+              <label>Voice Edit Hotkey</label>
+              <div class="hotkey-box">
+                <span id="edit-hk-display" class="hotkey-pill">Ctrl + Shift + E</span>
+                <button id="edit-hk-btn" class="btn">Change Hotkey</button>
+              </div>
+            </div>
+            <p class="hint">Tip: Press <strong>Esc</strong> anytime while recording to cancel without pasting.</p>
+          </div>
+
+          <div class="card">
+            <h2>Trigger Mode</h2>
+            <label class="radio-row">
+              <input type="radio" name="trigger-mode" value="toggle" checked />
+              <span><strong>Toggle Mode (Default)</strong> — Press once to start, press again to stop &amp; paste</span>
+            </label>
+            <label class="radio-row">
+              <input type="radio" name="trigger-mode" value="hold" />
+              <span><strong>Hold-to-Talk Mode</strong> — Hold hotkey while speaking, release to stop &amp; paste</span>
+            </label>
+          </div>
+
+          <div class="card">
+            <h2>Speak-to-Edit &amp; Audio</h2>
+            <label class="check-row">
+              <input type="checkbox" id="auto-detect-selection" checked />
+              <span>Auto-detect highlighted text on Dictation hotkey (enters Speak-to-Edit automatically)</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="restore-clipboard" checked />
+              <span>Restore previous clipboard contents after auto-pasting</span>
+            </label>
+            <div class="field-row">
+              <label for="mic-select">Microphone</label>
+              <div class="inline-group">
+                <select id="mic-select"></select>
+                <button id="refresh-mics-btn" class="btn">Refresh</button>
+              </div>
+            </div>
+            <p id="linux-warning" class="warning hidden"></p>
+          </div>
+        </section>
+
+        <!-- Tab 2: AI & Language -->
+        <section id="tab-ai" class="panel">
+          <div class="card">
+            <h2>Gemini API Configuration</h2>
+            <div class="field-row">
+              <label for="api-key-input">GEMINI_API_KEY</label>
+              <div class="inline-group">
+                <input type="password" id="api-key-input" placeholder="Paste your Gemini API key (or set in .env)" />
+                <button id="toggle-key-btn" class="btn">Show</button>
+                <button id="test-key-btn" class="btn">Test Key</button>
+              </div>
+            </div>
+            <p id="api-status" class="status-msg"></p>
+            <div class="field-row">
+              <label for="model-input">Gemini Model</label>
+              <div class="inline-group">
+                <input type="text" id="model-input" list="model-options" placeholder="gemini-3.5-flash-lite" />
+                <datalist id="model-options">
+                  <option value="gemini-3.5-flash-lite"></option>
+                  <option value="gemini-3.8-flash"></option>
+                </datalist>
+                <button id="fetch-models-btn" class="btn">Fetch Models</button>
+              </div>
+            </div>
+            <p class="hint">Recommended for instant speed: <strong>gemini-3.5-flash-lite</strong> (minimal thinking, sub-second turnaround).</p>
+          </div>
+
+          <div class="card">
+            <h2>Polishing Tone &amp; Multilingual Prompt</h2>
+            <div class="field-row">
+              <label for="tone-select">Mode / Tone</label>
+              <select id="tone-select">
+                <option value="natural">Natural / Casual</option>
+                <option value="professional">Professional</option>
+                <option value="coding">Coding / Technical</option>
+                <option value="verbatim">Verbatim (Minimal Edits)</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label for="lang-preset-select">Language Preset</label>
+              <select id="lang-preset-select"></select>
+            </div>
+            <div class="field-col">
+              <label for="lang-prompt-input">Language &amp; Script Instructions (customizable for any language)</label>
+              <textarea id="lang-prompt-input" rows="4"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Custom Dictionary -->
+        <section id="tab-dictionary" class="panel">
+          <div class="card fill">
+            <h2>Custom Dictionary</h2>
+            <p class="hint">Add names, brands, frameworks, or jargon so Gemini always spells them accurately.</p>
+            <div class="inline-group">
+              <input type="text" id="dict-input" placeholder="Type a term (e.g. Kubernetes, Tauri, FastAPI) and press Enter…" />
+              <button id="dict-add-btn" class="btn primary">Add Term</button>
+            </div>
+            <div id="dict-list" class="dict-list"></div>
+          </div>
+        </section>
+
+        <!-- Tab 4: History -->
+        <section id="tab-history" class="panel">
+          <div class="history-bar">
+            <input type="text" id="history-search" placeholder="Search transcription history…" />
+            <button id="history-clear-btn" class="btn danger">Clear All</button>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span id="config-path-label" class="muted"></span>
+        <button id="save-btn" class="btn primary">Save Settings</button>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
