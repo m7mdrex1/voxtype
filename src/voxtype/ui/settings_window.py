@@ -48,6 +48,7 @@ class SettingsWindow(QMainWindow):
     config_saved = Signal(object)  # emits updated AppConfig
     hotkey_recording_changed = Signal(bool)
     _api_test_finished = Signal(bool, str)
+    _models_fetched = Signal(bool, object)  # (ok, list[str] | str)
 
     def __init__(
         self,
@@ -68,6 +69,7 @@ class SettingsWindow(QMainWindow):
         self.setStyleSheet(DARK_STYLESHEET)
 
         self._api_test_finished.connect(self._on_api_test_result)
+        self._models_fetched.connect(self._on_models_fetched)
 
         root = QWidget()
         self.setCentralWidget(root)
@@ -82,7 +84,7 @@ class SettingsWindow(QMainWindow):
         title_lbl = QLabel("VoxType")
         title_lbl.setProperty("role", "title")
         subtitle_lbl = QLabel(
-            "AI Voice Dictation & Speak-to-Edit powered by Gemini 2.5 Flash"
+            "AI Voice Dictation & Speak-to-Edit powered by Google Gemini"
         )
         subtitle_lbl.setProperty("role", "muted")
         title_col.addWidget(title_lbl)
@@ -97,10 +99,10 @@ class SettingsWindow(QMainWindow):
         header_row.addWidget(env_badge, 0, Qt.AlignmentFlag.AlignTop)
         main_layout.addLayout(header_row)
 
-        # Tabs
+        # Tabs (escape & as && so Qt renders literal ampersands instead of mnemonics)
         self._tabs = QTabWidget()
-        self._tabs.addTab(self._build_general_tab(), "General & Hotkeys")
-        self._tabs.addTab(self._build_ai_tab(), "AI & Language")
+        self._tabs.addTab(self._build_general_tab(), "General && Hotkeys")
+        self._tabs.addTab(self._build_ai_tab(), "AI && Language")
         self._tabs.addTab(self._build_dictionary_tab(), "Custom Dictionary")
         self._tabs.addTab(self._build_history_tab(), "History")
         main_layout.addWidget(self._tabs, 1)
@@ -196,7 +198,7 @@ class SettingsWindow(QMainWindow):
         layout.addWidget(mode_group)
 
         # Behavior & Microphone group
-        beh_group = QGroupBox("Speak-to-Edit & Audio")
+        beh_group = QGroupBox("Speak-to-Edit && Audio")
         beh_layout = QVBoxLayout(beh_group)
         beh_layout.setSpacing(10)
 
@@ -270,6 +272,7 @@ class SettingsWindow(QMainWindow):
 
         self._api_status_lbl = QLabel("")
         self._api_status_lbl.setProperty("role", "muted")
+        self._api_status_lbl.setWordWrap(True)
         api_layout.addWidget(self._api_status_lbl)
 
         model_row = QHBoxLayout()
@@ -278,15 +281,19 @@ class SettingsWindow(QMainWindow):
         self._model_combo = QComboBox()
         self._model_combo.setEditable(True)
         self._model_combo.addItems(
-            ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"]
+            ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
         )
+        self._fetch_models_btn = QPushButton("Fetch Models")
+        self._fetch_models_btn.setFixedWidth(108)
+        self._fetch_models_btn.clicked.connect(self._on_fetch_models)
         model_row.addWidget(model_lbl)
         model_row.addWidget(self._model_combo, 1)
+        model_row.addWidget(self._fetch_models_btn)
         api_layout.addLayout(model_row)
         layout.addWidget(api_group)
 
         # Tone & Language group
-        style_group = QGroupBox("Polishing Tone & Multilingual Prompt")
+        style_group = QGroupBox("Polishing Tone && Multilingual Prompt")
         style_layout = QVBoxLayout(style_group)
         style_layout.setSpacing(10)
 
@@ -516,7 +523,7 @@ class SettingsWindow(QMainWindow):
                 self._mic_combo.setCurrentIndex(idx)
 
         self._api_key_edit.setText(cfg.gemini_api_key)
-        self._model_combo.setCurrentText(cfg.model_name or "gemini-2.5-flash")
+        self._model_combo.setCurrentText(cfg.model_name or "gemini-3.8-flash")
 
         tone_idx = self._tone_combo.findData(cfg.tone_mode)
         if tone_idx >= 0:
@@ -541,7 +548,7 @@ class SettingsWindow(QMainWindow):
         ]
         return AppConfig(
             gemini_api_key=self._api_key_edit.text().strip(),
-            model_name=self._model_combo.currentText().strip() or "gemini-2.5-flash",
+            model_name=self._model_combo.currentText().strip() or "gemini-3.8-flash",
             dictate_hotkey=self._dictate_recorder.hotkey() or "ctrl+shift+space",
             edit_hotkey=self._edit_recorder.hotkey() or "ctrl+shift+e",
             trigger_mode="hold" if self._hold_radio.isChecked() else "toggle",
@@ -587,6 +594,48 @@ class SettingsWindow(QMainWindow):
         color = "#34D399" if ok else "#F87171"
         self._api_status_lbl.setStyleSheet(f"color: {color}; font-size: 12px;")
         self._api_status_lbl.setText(msg)
+
+    def _on_fetch_models(self) -> None:
+        cfg = self._collect_config()
+        self._fetch_models_btn.setEnabled(False)
+        self._api_status_lbl.setStyleSheet("color: #93C5FD; font-size: 12px;")
+        self._api_status_lbl.setText("Fetching available Gemini models…")
+
+        def _worker() -> None:
+            try:
+                engine = GeminiVoiceEngine(cfg)
+                models = engine.list_available_models()
+                self._models_fetched.emit(True, models)
+            except Exception as exc:
+                self._models_fetched.emit(False, str(exc))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_models_fetched(self, ok: bool, payload: object) -> None:
+        self._fetch_models_btn.setEnabled(True)
+        if not ok:
+            self._api_status_lbl.setStyleSheet("color: #F87171; font-size: 12px;")
+            self._api_status_lbl.setText(f"Could not fetch models: {payload}")
+            return
+
+        models = list(payload) if isinstance(payload, list) else []
+        if not models:
+            self._api_status_lbl.setStyleSheet("color: #FBBF24; font-size: 12px;")
+            self._api_status_lbl.setText("No Gemini generateContent models returned.")
+            return
+
+        current = self._model_combo.currentText().strip()
+        self._model_combo.clear()
+        self._model_combo.addItems(models)
+        if current in models:
+            self._model_combo.setCurrentText(current)
+        else:
+            self._model_combo.setCurrentIndex(0)
+
+        self._api_status_lbl.setStyleSheet("color: #34D399; font-size: 12px;")
+        self._api_status_lbl.setText(
+            f"Loaded {len(models)} available models. Selected: {self._model_combo.currentText()}"
+        )
 
     def _on_language_preset_changed(self, preset_name: str) -> None:
         prompt = LANGUAGE_PRESETS.get(preset_name, "")

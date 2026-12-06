@@ -67,7 +67,7 @@ class AppConfig:
     """Persisted user configuration for VoxType."""
 
     gemini_api_key: str = ""
-    model_name: str = "gemini-2.5-flash"
+    model_name: str = "gemini-3.8-flash"
 
     # Global Hotkeys (normalized lowercase combo strings, e.g. "ctrl+shift+space")
     dictate_hotkey: str = "ctrl+shift+space"

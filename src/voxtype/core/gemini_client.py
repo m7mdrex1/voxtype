@@ -1,4 +1,4 @@
-"""Gemini 2.5 Flash audio polishing & Speak-to-Edit engine via official google-genai SDK."""
+"""Gemini audio polishing & Speak-to-Edit engine via official google-genai SDK."""
 
 from __future__ import annotations
 
@@ -116,7 +116,7 @@ class GeminiVoiceEngine:
         audio_part = types.Part.from_bytes(data=wav_bytes, mime_type="audio/wav")
 
         response = client.models.generate_content(
-            model=self.config.model_name or "gemini-2.5-flash",
+            model=self.config.model_name or "gemini-3.8-flash",
             contents=[
                 audio_part,
                 "Transcribe and polish this voice dictation according to your instructions.",
@@ -146,7 +146,7 @@ class GeminiVoiceEngine:
         )
 
         response = client.models.generate_content(
-            model=self.config.model_name or "gemini-2.5-flash",
+            model=self.config.model_name or "gemini-3.8-flash",
             contents=[audio_part, user_prompt],
             config=types.GenerateContentConfig(
                 system_instruction=system_prompt,
@@ -155,16 +155,35 @@ class GeminiVoiceEngine:
         )
         return (response.text or "").strip()
 
+    def list_available_models(self) -> list[str]:
+        """Query the Gemini API for currently available generateContent Gemini models."""
+        client = self._get_client()
+        models: list[str] = []
+        for m in client.models.list():
+            name = getattr(m, "name", "") or ""
+            short = name.removeprefix("models/")
+            if not short.startswith("gemini-"):
+                continue
+            actions = getattr(m, "supported_actions", None) or []
+            if actions and "generateContent" not in actions:
+                continue
+            if any(skip in short for skip in ("embedding", "imagen", "veo", "aqa")):
+                continue
+            models.append(short)
+        models.sort(key=lambda s: (0 if "flash" in s else 1, s))
+        return models
+
     def test_connection(self) -> tuple[bool, str]:
         """Verify that the configured GEMINI_API_KEY can reach Gemini."""
         try:
             client = self._get_client()
+            model = self.config.model_name or "gemini-3.8-flash"
             resp = client.models.generate_content(
-                model=self.config.model_name or "gemini-2.5-flash",
+                model=model,
                 contents="Reply with the single word OK.",
                 config=types.GenerateContentConfig(max_output_tokens=8),
             )
             reply = (resp.text or "").strip()
-            return True, f"Connected ({self.config.model_name}): {reply or 'OK'}"
+            return True, f"Connected ({model}): {reply or 'OK'}"
         except Exception as exc:
             return False, str(exc)

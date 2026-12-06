@@ -35,7 +35,7 @@ def test_config_roundtrip(tmp_path: Path) -> None:
 def test_config_defaults_to_toggle_mode(tmp_path: Path) -> None:
     loaded = load_config(config_path=tmp_path / "missing.json")
     assert loaded.trigger_mode == "toggle"
-    assert loaded.model_name == "gemini-2.5-flash"
+    assert loaded.model_name == "gemini-3.8-flash"
     assert loaded.auto_detect_selection is True
 
 

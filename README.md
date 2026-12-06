@@ -1,10 +1,10 @@
 # VoxType — Open-Source AI Voice Dictation & Speak-to-Edit
 
-> A sleek, cross-platform desktop AI voice dictation app inspired by **Typeless**, powered by the official Google GenAI SDK (`gemini-2.5-flash`). Speak naturally in any language—including multilingual code-switching—and have polished, ready-to-send text pasted straight at your cursor.
+> A sleek, cross-platform desktop AI voice dictation app inspired by **Typeless**, powered by the official Google GenAI SDK (`gemini-3.8-flash`, with live model discovery). Speak naturally in any language—including multilingual code-switching—and have polished, ready-to-send text pasted straight at your cursor.
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-6366F1.svg)
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3B82F6.svg)
-![Gemini 2.5 Flash](https://img.shields.io/badge/AI-Gemini%202.5%20Flash-8B5CF6.svg)
+![Gemini Flash](https://img.shields.io/badge/AI-Google%20Gemini-8B5CF6.svg)
 ![Platform: Windows & Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20(X11%20%26%20Wayland)-10B981.svg)
 
 ---
@@ -52,7 +52,7 @@
 
 ## Tech Stack
 
-- **AI Engine:** Official [`google-genai`](https://github.com/googleapis/python-genai) SDK (`gemini-2.5-flash`)
+- **AI Engine:** Official [`google-genai`](https://github.com/googleapis/python-genai) SDK (`gemini-3.8-flash` default, with built-in **Fetch Models** selector)
 - **Desktop GUI & Overlay:** `PySide6` (Qt 6)
 - **Audio Capture:** `sounddevice` + `numpy` (16 kHz mono 16-bit PCM WAV)
 - **Global Hotkeys & Auto-Paste:** `pynput`, `pyperclip`, plus native Linux Wayland/X11 helpers (`wl-clipboard`, `wtype`/`ydotool`, `xdotool`)
