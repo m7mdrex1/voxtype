@@ -350,6 +350,10 @@ async function init() {
 
   dictateHkBtn.onclick = () => void startHotkeyRecording("dictate");
   editHkBtn.onclick = () => void startHotkeyRecording("edit");
+  const previewPillBtn = document.getElementById("preview-pill-btn") as HTMLButtonElement | null;
+  if (previewPillBtn) {
+    previewPillBtn.onclick = () => void invoke("preview_pill");
+  }
   refreshMicsBtn.onclick = () => void populateMicrophones(micSelect.value || null);
 
   toggleKeyBtn.onclick = () => {

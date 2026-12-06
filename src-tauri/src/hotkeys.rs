@@ -223,8 +223,11 @@ mod win32_hook {
                 let hmod = GetModuleHandleW(std::ptr::null());
                 let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(ll_keyboard_proc), hmod, 0);
                 if hook.is_null() {
-                    eprintln!("Failed to install Win32 low-level keyboard hook");
+                    eprintln!("[voxtype] Failed to install Win32 WH_KEYBOARD_LL hook");
                     return;
+                }
+                if std::env::var("VOXTYPE_DEBUG").is_ok() {
+                    eprintln!("[voxtype] Win32 WH_KEYBOARD_LL hook installed successfully");
                 }
                 let mut msg: MSG = std::mem::zeroed();
                 while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {

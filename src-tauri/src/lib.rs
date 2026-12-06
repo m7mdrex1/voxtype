@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::time::Instant;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State, WindowEvent};
 
 use crate::audio::{list_input_devices, AudioDeviceInfo, AudioRecorder};
@@ -68,40 +69,132 @@ impl AppState {
     }
 }
 
-fn position_and_show_pill(app: &AppHandle, state_name: &str, message: &str) {
-    if let Some(pill) = app.get_webview_window("pill") {
-        if let Ok(Some(monitor)) = pill.primary_monitor() {
-            let size = monitor.size();
-            let pos = monitor.position();
-            let scale = monitor.scale_factor();
-            let pill_w = (320.0 * scale) as i32;
-            let pill_h = (64.0 * scale) as i32;
-            let x = pos.x + (size.width as i32 - pill_w) / 2;
-            let y = pos.y + size.height as i32 - pill_h - (54.0 * scale) as i32;
-            let _ = pill.set_position(PhysicalPosition::new(x, y));
+#[cfg(target_os = "windows")]
+fn ensure_single_instance_or_focus() -> bool {
+    use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
+    };
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateMutexW(
+            lp_mutex_attributes: *const core::ffi::c_void,
+            b_initial_owner: i32,
+            lp_name: *const u16,
+        ) -> *mut core::ffi::c_void;
+    }
+
+    let name: Vec<u16> = "Local\\VoxTypeSingleInstanceMutex\0".encode_utf16().collect();
+    unsafe {
+        let handle = CreateMutexW(std::ptr::null(), 1, name.as_ptr());
+        if !handle.is_null() && GetLastError() == ERROR_ALREADY_EXISTS {
+            let title: Vec<u16> = "VoxType — Settings & History\0".encode_utf16().collect();
+            let hwnd = FindWindowW(std::ptr::null(), title.as_ptr());
+            if !hwnd.is_null() {
+                ShowWindow(hwnd, SW_SHOW);
+                ShowWindow(hwnd, SW_RESTORE);
+                SetForegroundWindow(hwnd);
+            }
+            return false;
         }
-        let _ = pill.emit(
-            "pill-state",
-            PillStatePayload {
-                state: state_name.to_string(),
-                message: message.to_string(),
-            },
-        );
+    }
+    true
+}
+
+#[cfg(not(target_os = "windows"))]
+fn ensure_single_instance_or_focus() -> bool {
+    true
+}
+
+#[cfg(target_os = "windows")]
+fn configure_pill_win32_no_activate(pill: &tauri::WebviewWindow) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        WS_EX_TOPMOST,
+    };
+    if let Ok(hwnd) = pill.hwnd() {
+        unsafe {
+            let ex = GetWindowLongPtrW(hwnd.0 as _, GWL_EXSTYLE);
+            SetWindowLongPtrW(
+                hwnd.0 as _,
+                GWL_EXSTYLE,
+                ex | (WS_EX_NOACTIVATE as isize)
+                    | (WS_EX_TOOLWINDOW as isize)
+                    | (WS_EX_TOPMOST as isize),
+            );
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn show_pill_no_activate(pill: &tauri::WebviewWindow, x: i32, y: i32, w: i32, h: i32) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SW_SHOWNOACTIVATE,
+    };
+    if let Ok(hwnd) = pill.hwnd() {
+        unsafe {
+            SetWindowPos(hwnd.0 as _, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
+            ShowWindow(hwnd.0 as _, SW_SHOWNOACTIVATE);
+        }
+    } else {
+        let _ = pill.set_position(PhysicalPosition::new(x, y));
         let _ = pill.show();
     }
 }
 
+fn position_and_show_pill(app: &AppHandle, state_name: &str, message: &str) {
+    let app_handle = app.clone();
+    let st = state_name.to_string();
+    let msg = message.to_string();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(pill) = app_handle.get_webview_window("pill") {
+            let _ = pill.emit(
+                "pill-state",
+                PillStatePayload {
+                    state: st,
+                    message: msg,
+                },
+            );
+
+            if let Ok(Some(monitor)) = pill.primary_monitor() {
+                let size = monitor.size();
+                let pos = monitor.position();
+                let scale = monitor.scale_factor();
+                let pill_w = (340.0 * scale) as i32;
+                let pill_h = (64.0 * scale) as i32;
+                let x = pos.x + (size.width as i32 - pill_w) / 2;
+                let y = pos.y + size.height as i32 - pill_h - (54.0 * scale) as i32;
+
+                #[cfg(target_os = "windows")]
+                show_pill_no_activate(&pill, x, y, pill_w, pill_h);
+
+                #[cfg(not(target_os = "windows"))]
+                {
+                    let _ = pill.set_position(PhysicalPosition::new(x, y));
+                    let _ = pill.show();
+                }
+            } else {
+                let _ = pill.show();
+            }
+        }
+    });
+}
+
 fn hide_pill(app: &AppHandle) {
-    if let Some(pill) = app.get_webview_window("pill") {
-        let _ = pill.emit(
-            "pill-state",
-            PillStatePayload {
-                state: "hidden".to_string(),
-                message: String::new(),
-            },
-        );
-        let _ = pill.hide();
-    }
+    let app_handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(pill) = app_handle.get_webview_window("pill") {
+            let _ = pill.emit(
+                "pill-state",
+                PillStatePayload {
+                    state: "hidden".to_string(),
+                    message: String::new(),
+                },
+            );
+            let _ = pill.hide();
+        }
+    });
 }
 
 fn open_settings_window(app: &AppHandle, tab: &str) {
@@ -114,6 +207,9 @@ fn open_settings_window(app: &AppHandle, tab: &str) {
 }
 
 fn handle_hotkey_event(app: &AppHandle, event: HotkeyEvent) {
+    if std::env::var("VOXTYPE_DEBUG").is_ok() {
+        eprintln!("[voxtype] HotkeyEvent: {event:?}");
+    }
     let state = app.state::<Arc<AppState>>().inner().clone();
     let trigger_mode = state.config.lock().trigger_mode.clone();
 
@@ -185,7 +281,7 @@ fn begin_recording(app: &AppHandle, state: Arc<AppState>, force_edit: bool) {
         return;
     }
 
-    // Pre-warm TLS/HTTP2 socket while user is speaking!
+    // Pre-warm TLS/HTTP2 connection to Google's API while user is speaking
     state.gemini.prewarm();
 
     // Check selected text for Speak-to-Edit
@@ -302,7 +398,7 @@ fn finish_recording(app: &AppHandle, state: Arc<AppState>) {
             }
             Err(err) => {
                 position_and_show_pill(&app_clone, "error", &err);
-                tokio::time::sleep(std::time::Duration::from_millis(3000)).await;
+                tokio::time::sleep(std::time::Duration::from_millis(3200)).await;
                 if state_clone.runtime.lock().mode == ControllerMode::Idle {
                     hide_pill(&app_clone);
                 }
@@ -375,6 +471,24 @@ async fn fetch_gemini_models(
 }
 
 #[tauri::command]
+fn preview_pill(app: AppHandle) {
+    let app_clone = app.clone();
+    tauri::async_runtime::spawn(async move {
+        position_and_show_pill(&app_clone, "recording", "Listening");
+        for i in 0..16 {
+            let lvl = 0.25 + 0.65 * ((i as f32 * 0.6).sin().abs());
+            if let Some(pill) = app_clone.get_webview_window("pill") {
+                let _ = pill.emit("audio-level", lvl);
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(85)).await;
+        }
+        position_and_show_pill(&app_clone, "processing", "Polishing...");
+        tokio::time::sleep(std::time::Duration::from_millis(900)).await;
+        hide_pill(&app_clone);
+    });
+}
+
+#[tauri::command]
 fn get_history(state: State<'_, Arc<AppState>>, query: String) -> Vec<HistoryEntry> {
     state.history.lock().list(&query)
 }
@@ -400,6 +514,10 @@ fn copy_text(state: State<'_, Arc<AppState>>, text: String) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if !ensure_single_instance_or_focus() {
+        return;
+    }
+
     let app_state = Arc::new(AppState::new());
 
     tauri::Builder::default()
@@ -413,6 +531,7 @@ pub fn run() {
             list_microphones,
             test_api_key,
             fetch_gemini_models,
+            preview_pill,
             get_history,
             delete_history_entry,
             clear_history,
@@ -420,6 +539,13 @@ pub fn run() {
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
+
+            // Configure Floating Pill window transparency & Win32 non-activating style
+            if let Some(pill) = app.get_webview_window("pill") {
+                let _ = pill.set_background_color(Some(Color(0, 0, 0, 0)));
+                #[cfg(target_os = "windows")]
+                configure_pill_win32_no_activate(&pill);
+            }
 
             // Build System Tray
             let dictate_item =
@@ -510,8 +636,7 @@ pub fn run() {
             });
             *app_state.hotkeys.lock() = Some(hk_manager);
 
-            // Show Settings window on launch (unless --background is passed) so clicking the
-            // Desktop/Start Menu shortcut always gives immediate visual confirmation.
+            // Show Settings window on launch (unless --background is passed)
             let start_hidden = std::env::args().any(|a| a == "--background");
             if needs_key {
                 open_settings_window(&handle, "ai");

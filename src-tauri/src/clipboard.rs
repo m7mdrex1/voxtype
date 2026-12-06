@@ -1,5 +1,5 @@
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 use crate::platform::PlatformInfo;
@@ -46,12 +46,39 @@ pub fn set_clipboard_text(platform: &PlatformInfo, text: &str) -> bool {
         .is_ok()
 }
 
+/// Wait briefly for physical Shift/Alt/Ctrl keys from the user's hotkey to lift so
+/// simulated Ctrl+C / Ctrl+V never collides into Ctrl+Shift+C (DevTools) or Ctrl+Shift+V.
+#[cfg(target_os = "windows")]
+pub fn wait_for_modifiers_released(max_wait_ms: u64) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, VK_CONTROL, VK_MENU, VK_SHIFT,
+    };
+
+    let deadline = Instant::now() + Duration::from_millis(max_wait_ms);
+    while Instant::now() < deadline {
+        let down = unsafe {
+            (GetAsyncKeyState(VK_SHIFT as i32) as u16 & 0x8000) != 0
+                || (GetAsyncKeyState(VK_MENU as i32) as u16 & 0x8000) != 0
+                || (GetAsyncKeyState(VK_CONTROL as i32) as u16 & 0x8000) != 0
+        };
+        if !down {
+            return;
+        }
+        thread::sleep(Duration::from_millis(12));
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn wait_for_modifiers_released(_max_wait_ms: u64) {}
+
 #[cfg(target_os = "windows")]
 fn send_ctrl_key_native(vk_char: u16) {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_CONTROL,
         VK_LMENU, VK_LSHIFT, VK_MENU, VK_RMENU, VK_RSHIFT, VK_SHIFT,
     };
+
+    wait_for_modifiers_released(180);
 
     let make_key = |vk: u16, up: bool| INPUT {
         r#type: INPUT_KEYBOARD,
@@ -66,7 +93,6 @@ fn send_ctrl_key_native(vk_char: u16) {
         },
     };
 
-    // Release any held Shift/Alt from the user's hotkey, then send Ctrl + key cleanly
     let inputs = [
         make_key(VK_SHIFT, true),
         make_key(VK_LSHIFT, true),
@@ -114,7 +140,13 @@ fn send_shortcut(platform: &PlatformInfo, ch: char) {
                     "47"
                 };
                 let _ = std::process::Command::new("ydotool")
-                    .args(["key", "29:1", &format!("{code}:1"), &format!("{code}:0"), "29:0"])
+                    .args([
+                        "key",
+                        "29:1",
+                        &format!("{code}:1"),
+                        &format!("{code}:0"),
+                        "29:0",
+                    ])
                     .status();
                 return;
             }
@@ -148,9 +180,8 @@ pub fn capture_selected_text(platform: &PlatformInfo) -> String {
         return String::new();
     }
 
-    thread::sleep(Duration::from_millis(20));
     send_shortcut(platform, 'c');
-    thread::sleep(Duration::from_millis(65));
+    thread::sleep(Duration::from_millis(75));
 
     let copied = get_clipboard_text(platform);
     set_clipboard_text(platform, &previous);
@@ -182,7 +213,7 @@ pub fn paste_text(platform: &PlatformInfo, text: &str, restore_clipboard: bool) 
     send_shortcut(platform, 'v');
 
     if restore_clipboard {
-        thread::sleep(Duration::from_millis(140));
+        thread::sleep(Duration::from_millis(150));
         set_clipboard_text(platform, &previous);
     }
 
