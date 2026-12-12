@@ -1,11 +1,13 @@
 # Rust / Cargo
-src-tauri/target/
 **/target/
-Cargo.lock
 
 # Node / Frontend
 node_modules/
 dist/
+
+# Built release files are distributed separately from source.
+/releases/**/*.exe
+/releases/**/*.msi
 
 # Secrets & local user data (NEVER commit API keys or personal logs)
 .env

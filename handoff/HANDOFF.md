@@ -1,0 +1,81 @@
+# VoxType project handoff
+
+VoxType is a Windows-first desktop app for Gemini-powered dictation and Voice Edit. This file is the ongoing record for maintainers. Append a dated entry for every project change with what changed, the affected files or workflows, the checks run, and any remaining issue. Keep credentials and personal transcription samples out of this file.
+
+## Project map
+
+| Location | Responsibility |
+| --- | --- |
+| `app/index.html`, `app/src/main.ts`, `app/src/styles/main.css` | Settings and history, including hotkey recording, microphone selection, model testing, and history actions |
+| `app/pill.html`, `app/src/pill.ts`, `app/src/styles/pill.css` | Recording waveform, processing indicator, and overlay errors |
+| `app/src/types.ts` | TypeScript IPC payloads and language presets |
+| `app/src-tauri/src/lib.rs`, `main.rs` | Startup, tray, windows, Tauri commands, and recording lifecycle |
+| `app/src-tauri/src/audio.rs`, `hotkeys.rs`, `clipboard.rs`, `platform.rs` | CPAL capture, WAV encoding, keyboard hooks, selected text, and paste |
+| `app/src-tauri/src/gemini.rs` | Gemini prompts, model discovery, and API requests |
+| `app/src-tauri/src/config.rs`, `history.rs` | Settings and transcription history on disk |
+| `app/src-tauri/tauri.conf.json`, `capabilities/`, `gen/schemas/`, `icons/` | Window and bundle configuration, WebView permissions, generated schemas, and icon assets |
+| `app/package*.json`, `app/tsconfig.json`, `app/vite.config.ts`, `app/src-tauri/Cargo.*`, `build.rs` | Build entry points, dependency locks, and packaging |
+| `app/scripts/` | Optional source icon generation and local shortcut creation. Run these from `app/`. |
+| [releases](../releases/README.md) | Staged versions, Windows binaries, and checksums |
+
+## Build, verify, and stage
+
+Run from `app/`. Windows builds use the x64 MSVC toolchain and WebView2. The reorganization used Node 26 and Rust 1.97. Both dependency lockfiles are kept with source.
+
+```powershell
+npm ci
+npm run build
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo test --locked --manifest-path src-tauri/Cargo.toml
+cargo clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml
+npm run tauri build -- --bundles nsis
+```
+
+Copy `app/src-tauri/target/release/voxtype.exe` and the setup executable from `app/src-tauri/target/release/bundle/nsis/` into `releases/<version>/windows-x64/`. Compute SHA-256 with `Get-FileHash -Algorithm SHA256` and update the release inventory. Generated `node_modules/`, `dist/`, `target/`, and release executables are excluded from Git.
+
+For a Windows smoke test, launch the portable release and confirm the startup tab, tray, settings persistence, overlay preview, empty history, and missing-key feedback. With a working Gemini key and microphone, dictate into a disposable text field, edit a highlighted phrase, exercise both shortcut modes, cancel with Esc, and switch windows during processing to confirm fallback to History. Test the installer separately on a clean Windows profile for installation, launch, and uninstall.
+
+## Publish a Windows update
+
+1. Set the same new stable version in `app/package.json`, `app/package-lock.json`, `app/src-tauri/Cargo.toml`, and `app/src-tauri/tauri.conf.json`. Refresh Cargo.lock and run the verification commands.
+2. Commit the change and push it to GitHub. Create and push a matching tag such as `v2.1.1`. The [Windows workflow](../.github/workflows/windows.yml) runs verification before it builds the NSIS installer and attaches its updater signature and `latest.json` to a draft release.
+3. Review the draft under [GitHub Releases](https://github.com/m7mdrex1/voxtype/releases). Verify the Windows x64 setup executable, its `.sig` file, and the version and asset URL in `latest.json`. Test the installer on a test profile before publishing. Set the stable release as latest when publishing so installed clients can find its update manifest.
+4. Users on 2.0.x install 2.1.0 or later once. On updater-enabled Windows installations, VoxType checks on startup and only installs when the user selects **Install Update**. Test the update using an older installed updater-enabled build and a newer published stable version.
+
+GitHub Actions uses the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The key and password backups are outside the checkout in `%LOCALAPPDATA%\VoxTypeReleaseSigning` on the maintainer’s current Windows account. Keep a secure backup of both. The public key embedded in the app verifies update signatures. Losing the matching private key prevents already-installed copies from accepting future updates signed with a different key. Tauri updater signing is separate from Windows Authenticode code signing. [Tauri updater](https://v2.tauri.app/plugin/updater/) · [GitHub release workflow](https://v2.tauri.app/distribute/pipelines/github/)
+
+## Runtime and data
+
+- Config and history normally live under `%LOCALAPPDATA%\VoxType` on Windows and `~/.local/share/VoxType` on Linux. Use an absolute `VOXTYPE_DATA_DIR` for isolated testing. An environment key or `.env` in the working directory or one of its parents can supply `GEMINI_API_KEY`.
+- Gemini receives the captured audio and highlighted text for Voice Edit. Local history keeps up to 500 entries. The optional clipboard restore handles plain text. Windows checks the foreground window before injecting a paste. Focus changes within a single window are outside that check.
+- Linux code is present. X11 uses an `rdev` listener and `xdotool`. Wayland clipboard and paste depend on installed helpers and compositor support. Global shortcuts on a native Wayland session need separate validation. Use the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and the app’s platform warnings when working on Linux.
+
+## Change history
+
+### 2026-12-12 · Left Alt, open source, and signed updates in 2.1.0
+
+- Changed the default dictation shortcut to Left Alt. Toggle triggers on a solo release and Hold-to-Talk uses press and release. Pressing another key interrupts a solo press. Right Alt remains available for ordinary key combinations. The first load migrates the old default and keeps custom shortcuts, including an explicit choice of Ctrl + Shift + Space after migration.
+- Added a Windows App Updates card with automatic and manual checks and a user-initiated install. Installation checks the offered version again, waits for Tauri to verify the signed installer, and blocks dictation until the install starts or an error is returned.
+- Prepared the MIT-licensed public GitHub repository, tagged Windows draft-release workflow, encrypted repository secrets, and signed release configuration. Kept the private signing material outside Git.
+
+### 2026-12-12 · Project reorganization and 2.0.1 fixes
+
+- Inventoried all tracked project files and the existing generated directories. Moved the complete application and its generated directories under `app/`, preserved the original portable Windows executable under `releases/2.0.0/`, and added this handoff plus repository guidance for future updates.
+- Updated the repository README and Windows build instructions. Synchronized the three app version declarations and both dependency lockfiles.
+- Fixed a Windows source-startup crash by excluding the native Tauri directory from Vite’s watcher. Verified development startup and confirmed that the watcher change produced byte-identical production frontend assets. [Vite watcher options](https://v6.vite.dev/config/server-options#server-watch)
+- Fixed startup tab selection, shortcut validation and recording feedback, microphone refresh behavior, and History search, copy, delete and clear feedback. Added keyboard focus styles, narrow-window layout handling, accessibility labels, and reduced-motion support.
+- Fixed stale recording state after microphone open timeout and skipped silent audio uploads. Protected overlay previews and delayed errors from changing an active recording indicator. Kept processing active through paste, and fixed hold-to-talk release matching and selection capture timing.
+- On Windows, replaced sentinel-based selection detection with clipboard change detection, waited for actual modifier release, and guarded against pasting into a different foreground window. Displayed paste and history write results.
+- Sent Gemini keys in request headers, validated model IDs, kept the selected model when fetching candidates, and surfaced incomplete or blocked API responses. Switched settings and history writes to temporary-file replacement and surfaced write failures.
+- Built and staged the unsigned Windows x64 installer and portable executable. The portable app passed a WebView2 smoke test covering the first-run AI tab, missing-key feedback, overlay transitions, microphone listing, settings creation and overwrite, older history entries, search and deletion, Clear All confirmation, and layout at 720, 620, and 390 CSS pixels. The WebView reported zero JavaScript errors. Gemini Test Key and Fetch Models passed against the live service with the existing local key. The test used an isolated local data directory.
+- Passed the TypeScript/Vite production build, seven Rust tests, and Clippy. Still pending are microphone-to-paste and selected-text editing on physical input, installer install/uninstall on a clean Windows profile, and Linux runtime verification. Tauri warns that the existing `com.voxtype.app` identifier ends in `.app` on macOS. It was kept to preserve the app’s existing identity.
+
+### 2026-12-06 · Imported Git history
+
+| Commit | Change |
+| --- | --- |
+| `cf7396e` | Initial VoxType 1.0.0 release |
+| `e7e8691` | Gemini default, live model fetching, and UI updates |
+| `e072bf1` | VoxType 2.0.0 rewrite in Rust, Tauri, and TypeScript |
+| `a7b9dec` | Windows hotkey dispatch, Gemini connection prewarming, and startup visibility |
+| `0682ccf` | Embedded frontend, non-activating Windows overlay, and modifier-aware paste |
