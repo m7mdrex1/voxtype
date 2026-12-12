@@ -10,7 +10,7 @@ VoxType is a desktop voice dictation and selected-text editing app built with Ru
 
 ## Run on Windows
 
-1. Open the [release inventory](releases/README.md) and run the Windows x64 setup executable or open the portable app.
+1. Download and run the Windows x64 setup executable from [GitHub Releases](https://github.com/m7mdrex1/voxtype/releases). For locally built copies, see the [release inventory](releases/README.md).
 2. In **AI & Language**, enter a Gemini API key, use **Test Key**, then choose **Save Settings**. VoxType starts with Gemini 3.5 Flash-Lite, which accepts audio and returns text. [Key setup](https://aistudio.google.com/apikey) · [Default model](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite)
 3. In a text field, tap **Left Alt** to start dictation. Tap it again to transcribe and paste. Press **Esc** while recording to cancel. With Hold-to-Talk enabled, hold **Left Alt** while speaking and release it to transcribe.
 4. Highlight text and press **Ctrl + Shift + E** to speak an edit. Change the shortcuts or enable Hold-to-Talk in **General & Hotkeys**. Use **History** to search and copy past results.

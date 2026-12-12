@@ -8,6 +8,8 @@ dist/
 # Built release files are distributed separately from source.
 /releases/**/*.exe
 /releases/**/*.msi
+/releases/**/*.sig
+/releases/**/latest.json
 
 # Secrets & local user data (NEVER commit API keys or personal logs)
 .env
