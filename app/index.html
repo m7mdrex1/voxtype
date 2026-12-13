@@ -3,177 +3,220 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>VoxType — Settings & History</title>
+    <title>VoxType — Settings &amp; History</title>
     <link rel="stylesheet" href="/src/styles/main.css" />
   </head>
   <body>
+    <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="icon-wave" viewBox="0 0 24 24"><path d="M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4"/></symbol>
+      <symbol id="icon-speech" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Zm4 5h8m-8 3h5"/></symbol>
+      <symbol id="icon-words" viewBox="0 0 24 24"><path d="M12 6c-2-2-6-2-9-1v14c3-1 7-1 9 1m0-14c2-2 6-2 9-1v14c-3-1-7-1-9 1m0-14v14"/></symbol>
+      <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 7v5h5m4-4v4l3 2"/></symbol>
+      <symbol id="icon-update" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></symbol>
+      <symbol id="icon-monitor" viewBox="0 0 24 24"><path d="M3 4h18v12H3zM8 21h8m-4-5v5"/></symbol>
+      <symbol id="icon-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z"/></symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="9" y="8" width="11" height="12" rx="2"/><path d="M15 4H6a2 2 0 0 0-2 2v9"/></symbol>
+    </svg>
     <div class="app-shell">
-      <header class="header">
-        <div>
-          <h1 class="title">VoxType</h1>
-          <p class="subtitle">Native AI Voice Dictation &amp; Speak-to-Edit powered by Google Gemini</p>
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-wave"/></svg></span>
+          <span>VoxType</span>
         </div>
-        <span id="platform-badge" class="badge">Detecting OS…</span>
-      </header>
+        <nav class="tabs" aria-label="Settings">
+          <button class="tab active" id="nav-general" data-tab="general" aria-current="page" aria-controls="tab-general">
+            <svg class="icon" aria-hidden="true"><use href="#icon-wave"/></svg><span>Dictation</span>
+          </button>
+          <button class="tab" id="nav-history" data-tab="history" aria-controls="tab-history">
+            <svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg><span>History</span>
+          </button>
+          <button class="tab" id="nav-ai" data-tab="ai" aria-controls="tab-ai">
+            <svg class="icon" aria-hidden="true"><use href="#icon-speech"/></svg><span><span class="wide-label">Speech &amp; language</span><span class="short-label">Speech</span></span>
+          </button>
+          <button class="tab" id="nav-dictionary" data-tab="dictionary" aria-controls="tab-dictionary">
+            <svg class="icon" aria-hidden="true"><use href="#icon-words"/></svg><span>Dictionary</span>
+          </button>
+          <button class="tab hidden" id="nav-updates" data-tab="updates" aria-controls="tab-updates">
+            <svg class="icon" aria-hidden="true"><use href="#icon-update"/></svg><span>Updates</span>
+          </button>
+        </nav>
+        <div class="sidebar-platform">
+          <svg class="icon" aria-hidden="true"><use href="#icon-monitor"/></svg>
+          <span id="platform-badge"></span>
+        </div>
+      </aside>
 
-      <nav class="tabs" aria-label="Settings sections">
-        <button class="tab active" data-tab="general">General &amp; Hotkeys</button>
-        <button class="tab" data-tab="ai">AI &amp; Language</button>
-        <button class="tab" data-tab="dictionary">Custom Dictionary</button>
-        <button class="tab" data-tab="history">History</button>
-      </nav>
-
-      <main class="content">
-        <!-- Tab 1: General & Hotkeys -->
-        <section id="tab-general" class="panel active">
-          <div class="card">
-            <h2>Global Hotkeys</h2>
-            <div class="field-row">
-              <label>Dictation Hotkey</label>
-              <div class="hotkey-box">
-                <span id="dictate-hk-display" class="hotkey-pill">Left Alt</span>
-                <button id="dictate-hk-btn" class="btn">Change Hotkey</button>
+      <main class="content" id="settings-content">
+        <section id="tab-general" class="panel active" aria-labelledby="title-general">
+          <header class="page-heading">
+            <h1 id="title-general" tabindex="-1">Dictation</h1>
+          </header>
+          <section class="settings-group" aria-labelledby="recording-title">
+            <h2 id="recording-title">Recording</h2>
+            <div class="setting-row">
+              <div class="setting-text"><span class="setting-label">Dictation shortcut</span><p id="shortcut-instruction">Tap to start. Tap again to transcribe.</p></div>
+              <div class="inline-group shortcut-secondary">
+                <kbd id="dictate-hk-display">Left Alt</kbd>
+                <button id="dictate-hk-btn" class="btn" aria-label="Change dictation shortcut">Change</button>
               </div>
             </div>
-            <div class="field-row">
-              <label>Voice Edit Hotkey</label>
-              <div class="hotkey-box">
-                <span id="edit-hk-display" class="hotkey-pill">Ctrl + Shift + E</span>
-                <button id="edit-hk-btn" class="btn">Change Hotkey</button>
+            <div class="setting-row">
+              <div class="setting-text">
+                <span id="trigger-label" class="setting-label">Shortcut mode</span>
+                <p>Press Esc to cancel before pasting.</p>
+              </div>
+              <div class="segmented" role="group" aria-labelledby="trigger-label">
+                <label><input type="radio" name="trigger-mode" value="toggle" checked /><span>Toggle</span></label>
+                <label><input type="radio" name="trigger-mode" value="hold" /><span>Hold to talk</span></label>
               </div>
             </div>
-            <div class="field-row">
-              <label>Overlay Preview</label>
-              <div class="inline-group">
-                <button id="preview-pill-btn" class="btn">Preview Floating Pill</button>
-                <span class="hint">Tests waveform &amp; spinner overlay</span>
-              </div>
-            </div>
-            <p class="hint">Tip: Press <strong>Esc</strong> anytime while recording to cancel without pasting.</p>
-          </div>
-
-          <div class="card">
-            <h2>Trigger Mode</h2>
-            <label class="radio-row">
-              <input type="radio" name="trigger-mode" value="toggle" checked />
-              <span><strong>Toggle Mode (Default)</strong> — Press once to start, press again to stop &amp; paste</span>
-            </label>
-            <label class="radio-row">
-              <input type="radio" name="trigger-mode" value="hold" />
-              <span><strong>Hold-to-Talk Mode</strong> — Hold hotkey while speaking, release to stop &amp; paste</span>
-            </label>
-          </div>
-
-          <div class="card">
-            <h2>Speak-to-Edit &amp; Audio</h2>
-            <label class="check-row">
-              <input type="checkbox" id="auto-detect-selection" checked />
-              <span>Auto-detect highlighted text on Dictation hotkey (enters Speak-to-Edit automatically)</span>
-            </label>
-            <label class="check-row">
-              <input type="checkbox" id="restore-clipboard" checked />
-              <span>Restore previous clipboard text after auto-pasting</span>
-            </label>
-            <div class="field-row">
-              <label for="mic-select">Microphone</label>
-              <div class="inline-group">
-                <select id="mic-select"></select>
+            <div class="setting-row">
+              <div class="setting-text"><label for="mic-select">Microphone</label><p>Choose an input device for dictation.</p></div>
+              <div class="inline-group mic-controls">
+                <select id="mic-select"><option value="">System default</option></select>
                 <button id="refresh-mics-btn" class="btn">Refresh</button>
               </div>
             </div>
-            <p id="linux-warning" class="warning hidden"></p>
-          </div>
-          <div id="updates-card" class="card hidden">
-            <h2>App Updates</h2>
-            <p id="update-version" class="hint"></p>
-            <div class="inline-group">
-              <button id="check-update-btn" class="btn">Check for Updates</button>
-              <button id="install-update-btn" class="btn primary hidden">Install Update</button>
+            <div class="setting-row">
+              <div class="setting-text"><span class="setting-label">Recording overlay</span><p>See how recording and processing appear.</p></div>
+              <button id="preview-pill-btn" class="btn button-icon"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg>Preview</button>
             </div>
-            <p id="update-status" class="status-msg hidden" role="status"></p>
-          </div>
+            <p id="linux-warning" class="warning hidden" role="status"></p>
+          </section>
+
+          <section class="settings-group" aria-labelledby="editing-title">
+            <h2 id="editing-title">Editing &amp; paste</h2>
+            <div class="setting-row">
+              <div class="setting-text"><span class="setting-label">Voice edit shortcut</span><p>Highlight text to edit it by voice.</p></div>
+              <div class="inline-group shortcut-secondary">
+                <kbd id="edit-hk-display">Ctrl + Shift + E</kbd>
+                <button id="edit-hk-btn" class="btn" aria-label="Change voice edit shortcut">Change</button>
+              </div>
+            </div>
+            <label class="setting-row switch-row">
+              <span class="setting-text"><span class="setting-label" id="auto-detect-label">Edit highlighted text automatically</span><span class="hint" id="auto-detect-help">Use the dictation shortcut on a selection to edit it.</span></span>
+              <input type="checkbox" class="switch" role="switch" id="auto-detect-selection" aria-labelledby="auto-detect-label" aria-describedby="auto-detect-help" checked />
+            </label>
+            <label class="setting-row switch-row">
+              <span class="setting-text"><span class="setting-label" id="restore-clipboard-label">Restore clipboard after pasting</span><span class="hint" id="restore-clipboard-help">Keep the text you copied before dictation.</span></span>
+              <input type="checkbox" class="switch" role="switch" id="restore-clipboard" aria-labelledby="restore-clipboard-label" aria-describedby="restore-clipboard-help" checked />
+            </label>
+          </section>
         </section>
 
-        <!-- Tab 2: AI & Language -->
-        <section id="tab-ai" class="panel">
-          <div class="card">
-            <h2>Gemini API Configuration</h2>
-            <div class="field-row">
-              <label for="api-key-input">GEMINI_API_KEY</label>
-              <div class="inline-group">
-                <input type="password" id="api-key-input" placeholder="Paste your Gemini API key (or set in .env)" />
-                <button id="toggle-key-btn" class="btn">Show</button>
-                <button id="test-key-btn" class="btn">Test Key</button>
+        <section id="tab-ai" class="panel" aria-labelledby="title-ai" hidden>
+          <header class="page-heading">
+            <h1 id="title-ai" tabindex="-1">Speech &amp; language</h1>
+          </header>
+          <section class="settings-group" aria-labelledby="connection-title">
+            <h2 id="connection-title">Gemini connection</h2>
+            <div class="stacked-field">
+              <label for="api-key-input">API key</label>
+              <div class="inline-group form-controls">
+                <input type="password" id="api-key-input" placeholder="Enter your Gemini API key" autocomplete="off" spellcheck="false" />
+                <button id="toggle-key-btn" class="btn" aria-controls="api-key-input" aria-pressed="false">Show</button>
+                <button id="test-key-btn" class="btn">Test key</button>
+              </div>
+              <p class="hint">Test key checks speech and text with a built-in sample.</p>
+            </div>
+            <div class="stacked-field">
+              <label for="model-input">Text model</label>
+              <div class="inline-group form-controls">
+                <input type="text" id="model-input" list="model-options" placeholder="gemini-3.5-flash-lite" spellcheck="false" />
+                <datalist id="model-options"><option value="gemini-3.5-flash-lite"></option><option value="gemini-3.8-flash"></option></datalist>
+                <button id="fetch-models-btn" class="btn">Fetch models</button>
               </div>
             </div>
             <p id="api-status" class="status-msg" role="status"></p>
-            <div class="field-row">
-              <label for="model-input">Gemini Model</label>
-              <div class="inline-group">
-                <input type="text" id="model-input" list="model-options" placeholder="gemini-3.5-flash-lite" />
-                <datalist id="model-options">
-                  <option value="gemini-3.5-flash-lite"></option>
-                  <option value="gemini-3.8-flash"></option>
-                </datalist>
-                <button id="fetch-models-btn" class="btn">Fetch Models</button>
-              </div>
+          </section>
+          <section class="settings-group" aria-labelledby="writing-title">
+            <h2 id="writing-title">Writing</h2>
+            <div class="setting-row">
+              <div class="setting-text"><label for="tone-select">Tone</label><p>Choose how much to polish your words.</p></div>
+              <select id="tone-select"><option value="natural">Natural</option><option value="professional">Professional</option><option value="coding">Technical</option><option value="verbatim">Verbatim</option></select>
             </div>
-            <p class="hint">Use a model that accepts audio and returns text. The default is Gemini 3.5 Flash-Lite.</p>
-          </div>
-
-          <div class="card">
-            <h2>Polishing Tone &amp; Multilingual Prompt</h2>
-            <div class="field-row">
-              <label for="tone-select">Mode / Tone</label>
-              <select id="tone-select">
-                <option value="natural">Natural / Casual</option>
-                <option value="professional">Professional</option>
-                <option value="coding">Coding / Technical</option>
-                <option value="verbatim">Verbatim (Minimal Edits)</option>
-              </select>
-            </div>
-            <div class="field-row">
-              <label for="lang-preset-select">Language Preset</label>
+            <div class="setting-row">
+              <div class="setting-text"><label for="lang-preset-select">Language preset</label></div>
               <select id="lang-preset-select"></select>
             </div>
-            <div class="field-col">
-              <label for="lang-prompt-input">Language &amp; Script Instructions (customizable for any language)</label>
-              <textarea id="lang-prompt-input" rows="4"></textarea>
+            <div class="stacked-field">
+              <label for="lang-prompt-input">Language and script instructions</label>
+              <textarea id="lang-prompt-input" rows="4" dir="auto"></textarea>
             </div>
+          </section>
+        </section>
+
+        <section id="tab-dictionary" class="panel" aria-labelledby="title-dictionary" hidden>
+          <header class="page-heading">
+            <h1 id="title-dictionary" tabindex="-1">Dictionary</h1>
+            <p>Add names and terms you want VoxType to recognize.</p>
+          </header>
+          <form id="dictionary-form" class="inline-group form-controls">
+            <input type="text" id="dict-input" aria-label="Dictionary term" placeholder="Enter a word or phrase" dir="auto" required />
+            <button id="dict-add-btn" class="btn button-icon" type="submit"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>Add term</button>
+          </form>
+          <div class="settings-group dictionary-group">
+            <h2>Custom terms</h2>
+            <ul id="dict-list" class="dict-list" aria-label="Dictionary terms"></ul>
+            <p id="dictionary-empty" class="empty-inline">No terms added yet.</p>
           </div>
         </section>
 
-        <!-- Tab 3: Custom Dictionary -->
-        <section id="tab-dictionary" class="panel">
-          <div class="card fill">
-            <h2>Custom Dictionary</h2>
-            <p class="hint">Add names, brands, frameworks, or jargon so Gemini always spells them accurately.</p>
-            <div class="inline-group">
-              <input type="text" id="dict-input" aria-label="Dictionary term" placeholder="Enter a word or phrase" />
-              <button id="dict-add-btn" class="btn primary">Add Term</button>
-            </div>
-            <div id="dict-list" class="dict-list"></div>
-          </div>
-        </section>
-
-        <!-- Tab 4: History -->
-        <section id="tab-history" class="panel">
+        <section id="tab-history" class="panel" aria-labelledby="title-history" hidden>
+          <header class="page-heading">
+            <h1 id="title-history" tabindex="-1">History</h1>
+          </header>
           <div class="history-bar">
-            <input type="text" id="history-search" aria-label="Search transcription history" placeholder="Search transcription history…" />
-            <button id="history-clear-btn" class="btn danger">Clear All</button>
+            <label class="search-field">
+              <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+              <input type="search" id="history-search" aria-label="Search transcription history" placeholder="Search history" />
+            </label>
+            <button id="history-clear-btn" class="btn danger" disabled>Clear history</button>
           </div>
-          <div id="history-list" class="history-list"></div>
+          <p id="history-summary" class="hint" role="status"></p>
+          <div class="history-browser" id="history-browser" hidden>
+            <ul id="history-list" class="history-list" aria-label="Transcriptions" aria-busy="false"></ul>
+            <article id="history-detail" class="history-detail" aria-label="Selected transcription"></article>
+          </div>
+          <div id="history-empty-state"></div>
+        </section>
+
+        <section id="tab-updates" class="panel" aria-labelledby="title-updates" hidden>
+          <header class="page-heading">
+            <h1 id="title-updates" tabindex="-1">Updates</h1>
+            <p>Check GitHub for signed releases of VoxType.</p>
+          </header>
+          <section id="updates-card" class="settings-group" aria-label="App updates">
+            <div class="setting-row update-row">
+              <div class="setting-text"><span class="setting-label">Installed version</span><p id="update-version"></p></div>
+              <div class="inline-group">
+                <button id="check-update-btn" class="btn">Check for updates</button>
+                <button id="install-update-btn" class="btn primary hidden">Install update</button>
+              </div>
+            </div>
+            <p id="update-status" class="status-msg" role="status"></p>
+          </section>
         </section>
       </main>
 
       <footer class="footer">
-        <div class="footer-details">
-          <p id="settings-status" class="status-msg" role="status"></p>
-          <p id="config-path-label" class="muted"></p>
-        </div>
-        <button id="save-btn" class="btn primary" disabled>Save Settings</button>
+        <p id="settings-status" class="status-msg" role="status">Loading settings…</p>
+        <button id="save-btn" class="btn primary" disabled title="Save changes (Ctrl+S)">Save changes</button>
       </footer>
     </div>
+    <dialog id="history-dialog" aria-labelledby="history-dialog-title" aria-describedby="history-dialog-description">
+      <form method="dialog">
+        <h2 id="history-dialog-title">Clear transcription history?</h2>
+        <p id="history-dialog-description">This permanently deletes all dictation and voice edits saved on this device.</p>
+        <div class="dialog-actions">
+          <button value="cancel" class="btn" autofocus>Cancel</button>
+          <button value="clear" class="btn danger solid">Clear history</button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

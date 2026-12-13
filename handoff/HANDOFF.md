@@ -11,7 +11,7 @@ VoxType is a Windows-first desktop app for Gemini-powered dictation and Voice Ed
 | `app/src/types.ts` | TypeScript IPC payloads and language presets |
 | `app/src-tauri/src/lib.rs`, `main.rs` | Startup, tray, windows, Tauri commands, and recording lifecycle |
 | `app/src-tauri/src/audio.rs`, `hotkeys.rs`, `clipboard.rs`, `platform.rs` | CPAL capture, WAV encoding, keyboard hooks, selected text, and paste |
-| `app/src-tauri/src/gemini.rs` | Gemini prompts, model discovery, and API requests |
+| `app/src-tauri/src/gemini.rs`, `app/src-tauri/assets/connection-test.wav` | Gemini speech and text requests, model discovery, and synthetic audio for Test Key |
 | `app/src-tauri/src/config.rs`, `history.rs` | Settings and transcription history on disk |
 | `app/src-tauri/tauri.conf.json`, `capabilities/`, `gen/schemas/`, `icons/` | Window and bundle configuration, WebView permissions, generated schemas, and icon assets |
 | `app/package*.json`, `app/tsconfig.json`, `app/vite.config.ts`, `app/src-tauri/Cargo.*`, `build.rs` | Build entry points, dependency locks, and packaging |
@@ -51,6 +51,43 @@ GitHub Actions uses the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAUR
 - Linux code is present. X11 uses an `rdev` listener and `xdotool`. Wayland clipboard and paste depend on installed helpers and compositor support. Global shortcuts on a native Wayland session need separate validation. Use the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and the app’s platform warnings when working on Linux.
 
 ## Change history
+
+### 2026-12-13 · Prepare the public 2.1.2 release
+
+- Added setup, usage, and troubleshooting documentation plus public screenshots captured with synthetic data. Added contributor instructions, private security reporting guidance, and a bug report form. Added strict Clippy to the Windows CI job.
+- The Windows installer, updater signature, and manifest are distributed through GitHub Releases. The published installer is accompanied by SHA-256 checksums.
+
+### 2026-12-13 · Build and install 2.1.2 on Windows
+
+- Synchronized the npm, Cargo, and Tauri versions. Built the signed Windows x64 NSIS installer, verified its Tauri signature against the embedded public key, and staged checksums. The frontend build, Rust formatting, ten Rust tests, and strict Clippy passed.
+- Updated Microsoft Defender definitions from 1.465.62.0 to 1.465.69.0. The installer, portable binary, and installed executable passed targeted scans. Installed 2.1.2 with real-time protection enabled, verified the Desktop and Start shortcuts, and confirmed the app was still running with no new VoxType detection after three minutes. The earlier quarantine remains a historical detection.
+- Opened the redesigned Dictation screen and confirmed Left Alt in Toggle mode. Settings and history hashes matched across the install. The installed overlay preview appeared. A controlled shortcut smoke check did not confirm the Listening label, so physical Left Alt dictation remains a manual check.
+
+### 2026-12-13 · Desktop utility design review
+
+- Replaced the decorative shortcut panel with aligned recording and paste controls. Shifted the palette to neutral graphite and slate blue, keeping recording emphasis in the floating overlay. Moved History next to Dictation in the sidebar.
+- Reworked History into a searchable transcript list and a separate reader with Copy and Delete. The selected entry stays selected on refresh when available. The reader stacks below the list at narrow widths. Existing settings, search, and confirmation flows remain available.
+- Created six editable Figma frames for the five desktop views and overlay states, plus a Canva review document covering layout, interaction, and visual choices. The public documentation includes implemented screenshots captured with synthetic data. [Dictation screenshot](../docs/images/dictation.png) · [History screenshot](../docs/images/history.png)
+- Verified the frontend build and the Settings and History flows in Chromium with a simulated Tauri bridge across five viewport widths. Native Windows launch and release packaging remain pending after the prior Defender detection.
+
+### 2026-12-12 · Desktop interface redesign
+
+- Rebuilt Settings around Dictation, Speech & language, Dictionary, History, and Updates. The shortcut and recording mode lead the Dictation page. The interface uses Windows system typography, graphite surfaces and a warm waveform accent shared with the recording overlay.
+- Added unsaved-change feedback and Ctrl+S, improved shortcut capture and accessible control labels, and made the history search, empty states, and permanent-clear confirmation part of the interface. Resizing the layout switches the sidebar to compact navigation.
+- Passed the TypeScript/Vite build, ten Rust tests and strict Clippy. Exercised the frontend in Chromium with a simulated Tauri bridge at five widths from 320 to 940 CSS pixels. Checked navigation, keyboard focus, settings persistence calls, shortcut recording, dictionary, history, update states, and reduced-motion overlay behavior. Native launch remains pending because of the prior Defender detection. No installer was produced for this interface change.
+
+### 2026-12-12 · Bound transcription latency in 2.1.1
+
+- Reproduced the slow path with a synthetic WAV. Inline audio on the general-purpose generation endpoint reached 44 seconds in one test while a text-only request took 775 ms. The dedicated transcription endpoint returned the same test speech in about one second.
+- Split audio transcription from text polishing and Voice Edit. Audio uses the dedicated Gemini Transcribe endpoint with interaction storage disabled. The configured model receives only the text. Transcription has a seven-second deadline covering one retry for temporary server errors. Text generation has a four-second deadline covering compatibility retries. Dictation pastes the raw transcript if polishing fails. Voice Edit requires a valid replacement.
+- Added separate progress labels, readable timeout and microphone feedback, and cancellation during transcription and polishing. Moved history persistence off the async runtime and after paste. Windows now sends bounded copy and paste messages to recognized native edit controls, with keyboard shortcuts used for other editors. The Windows hook ignores VoxType’s own synthetic clipboard keys while accepting accessibility-generated shortcuts.
+- Expanded Test Key to exercise speech and text. The embedded WAV is generated speech saying “Microphone test.” [Gemini audio transcription](https://ai.google.dev/gemini-api/docs/transcribe)
+- Passed ten Rust tests, strict Clippy, the TypeScript/Vite build, and Windows runtime checks using synthetic audio routed through a virtual audio cable. From stopping recording through paste and history completion, verified approximately 1.7–2.3 seconds for native dictation and 1.6 seconds for Voice Edit. Verified Hold-to-Talk, Esc before and after stop, silence, raw-transcript fallback, live connection checks, model discovery, and the updater check.
+- The Edge test produced a transcript in History but failed to paste into the browser field. During the test series, Defender real-time protection quarantined the installed executable under `Trojan:Win32/Bearfoos.A!ml` after an earlier on-demand scan reported no threats. The application is stopped. The user's configuration and history files remain present. Further Windows launch and browser paste verification are blocked pending review of the detection. [Microsoft file analysis](https://www.microsoft.com/en-us/wdsi/filesubmission)
+
+### 2026-12-12 · Repair Windows shortcuts after moving the project
+
+- Verified that legacy Desktop and Start menu shortcuts still pointed to the old Anti-Gravity checkout. Installed 2.1.0 for the current Windows user, repointed the shortcuts to the installed executable, and confirmed the app stayed running in the tray. Verified the installed build’s shortcut migration, microphone list, and recording overlay preview with isolated app data. The physical keypress remains a manual check.
 
 ### 2026-12-12 · Left Alt, open source, and signed updates in 2.1.0
 

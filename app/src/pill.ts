@@ -59,7 +59,7 @@ function drawWaveform() {
   const totalW = BAR_COUNT * barW + (BAR_COUNT - 1) * gap;
   const startX = (w - totalW) / 2;
   const center = (BAR_COUNT - 1) / 2;
-  const baseRgb = currentMode === "editing" ? "167, 139, 250" : "248, 113, 113";
+  const baseRgb = currentMode === "editing" ? "174, 203, 226" : "241, 161, 129";
 
   for (let i = 0; i < BAR_COUNT; i++) {
     const dist = Math.abs(i - center) / center;

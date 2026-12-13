@@ -15,6 +15,7 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State, WindowEvent};
+use tokio::sync::oneshot;
 
 use crate::audio::{list_input_devices, AudioDeviceInfo, AudioRecorder};
 use crate::config::{config_path, load_config, save_config, AppConfig};
@@ -29,6 +30,7 @@ enum ControllerMode {
     Starting,
     Recording,
     Processing,
+    Finishing,
     Updating,
 }
 
@@ -44,6 +46,7 @@ struct RuntimeState {
     hold_edit_shortcut: Option<bool>,
     target_window: Option<isize>,
     captured_selection: String,
+    cancel_processing: Option<oneshot::Sender<()>>,
 }
 
 pub struct AppState {
@@ -72,6 +75,7 @@ impl AppState {
                 hold_edit_shortcut: None,
                 target_window: None,
                 captured_selection: String::new(),
+                cancel_processing: None,
             }),
             hotkeys: Mutex::new(None),
             settings_tab: Mutex::new("general".into()),
@@ -252,6 +256,13 @@ fn handle_hotkey_event(app: &AppHandle, event: HotkeyEvent) {
                 rt.captured_selection.clear();
                 rt.hold_edit_shortcut = None;
                 rt.target_window = None;
+            } else if event == HotkeyEvent::Cancel && rt.mode == ControllerMode::Processing {
+                if let Some(cancel) = rt.cancel_processing.take() {
+                    let _ = cancel.send(());
+                }
+                state.pill_activity.fetch_add(1, Ordering::SeqCst);
+                hide_pill(app);
+                rt.mode = ControllerMode::Idle;
             }
         }
         HotkeyEvent::LeftAltPress => {
@@ -298,7 +309,10 @@ fn toggle_recording(app: &AppHandle, state: Arc<AppState>, force_edit: bool) {
     match current {
         ControllerMode::Idle => begin_recording(app, state, force_edit, None),
         ControllerMode::Recording => finish_recording(app, state),
-        ControllerMode::Starting | ControllerMode::Processing | ControllerMode::Updating => {}
+        ControllerMode::Starting
+        | ControllerMode::Processing
+        | ControllerMode::Finishing
+        | ControllerMode::Updating => {}
     }
 }
 
@@ -381,7 +395,7 @@ fn finish_recording(app: &AppHandle, state: Arc<AppState>) {
         if rt.mode != ControllerMode::Recording {
             return;
         }
-        rt.mode = ControllerMode::Processing;
+        rt.mode = ControllerMode::Starting;
         let is_edit = rt.active_is_edit;
         let sel = std::mem::take(&mut rt.captured_selection);
         (
@@ -395,7 +409,7 @@ fn finish_recording(app: &AppHandle, state: Arc<AppState>) {
     let (wav_bytes, duration) = state.recorder.stop();
     if wav_bytes.is_empty() || duration < 0.15 {
         let mut rt = state.runtime.lock();
-        hide_pill(app);
+        show_temporary_error(app, &state, "No speech captured. Check your microphone.");
         rt.mode = ControllerMode::Idle;
         return;
     }
@@ -413,82 +427,129 @@ fn finish_recording(app: &AppHandle, state: Arc<AppState>) {
         is_edit = !selected_source.trim().is_empty();
     }
 
-    position_and_show_pill(
-        app,
-        "processing",
-        if is_edit {
-            "Editing..."
-        } else {
-            "Polishing..."
-        },
-    );
+    let (cancel, mut cancelled) = oneshot::channel();
+    let activity = state.pill_activity.load(Ordering::SeqCst);
+    {
+        let mut rt = state.runtime.lock();
+        rt.cancel_processing = Some(cancel);
+        rt.mode = ControllerMode::Processing;
+        position_and_show_pill(app, "processing", "Transcribing… · Esc to cancel");
+    }
 
     let app_clone = app.clone();
     let state_clone = state.clone();
 
     tauri::async_runtime::spawn(async move {
         let started = Instant::now();
-        let res = if is_edit && !selected_source.is_empty() {
-            state_clone
-                .gemini
-                .edit_selected_text(&cfg, &selected_source, &wav_bytes)
-                .await
-        } else {
-            state_clone.gemini.polish_dictation(&cfg, &wav_bytes).await
+        let is_current = || state_clone.pill_activity.load(Ordering::SeqCst) == activity;
+        let work = async {
+            let transcript = state_clone.gemini.transcribe(&cfg, &wav_bytes).await?;
+            if transcript.is_empty() {
+                return Err("No speech detected. Try speaking closer to the microphone.".into());
+            }
+            {
+                let rt = state_clone.runtime.lock();
+                if rt.mode != ControllerMode::Processing || !is_current() {
+                    return Err("Canceled.".into());
+                }
+                let message = if is_edit {
+                    "Editing… · Esc to cancel"
+                } else {
+                    "Polishing… · Esc to cancel"
+                };
+                position_and_show_pill(&app_clone, "processing", message);
+            }
+            if is_edit {
+                let text = state_clone
+                    .gemini
+                    .edit_selected_text(&cfg, &selected_source, &transcript)
+                    .await?;
+                if text.is_empty() {
+                    return Err("Gemini returned no replacement text.".into());
+                }
+                Ok::<_, String>((text, false))
+            } else {
+                match state_clone.gemini.polish_dictation(&cfg, &transcript).await {
+                    Ok(text) if !text.is_empty() => Ok((text, false)),
+                    _ => Ok((transcript, true)),
+                }
+            }
+        };
+        let res = tokio::select! {
+            biased;
+            _ = &mut cancelled => return,
+            result = work => result,
         };
         let latency_ms = started.elapsed().as_millis() as u64;
+        {
+            let mut rt = state_clone.runtime.lock();
+            if rt.mode != ControllerMode::Processing || !is_current() {
+                return;
+            }
+            rt.cancel_processing.take();
+            rt.mode = ControllerMode::Finishing;
+        }
 
         match res {
-            Ok(text) => {
-                let cleaned = text.trim().to_string();
-                if !cleaned.is_empty() {
-                    let kind = if is_edit { "edit" } else { "dictate" };
-                    let entry = state_clone.history.lock().add(
-                        cleaned.clone(),
+            Ok((text, unpolished)) => {
+                let kind = if is_edit { "edit" } else { "dictate" };
+                let tone = if unpolished {
+                    "verbatim".into()
+                } else {
+                    cfg.tone_mode
+                };
+                position_and_show_pill(&app_clone, "processing", "Pasting…");
+                let state_for_paste = state_clone.clone();
+                let (pasted, entry) = tauri::async_runtime::spawn_blocking(move || {
+                    let pasted = clipboard::paste_text(
+                        &state_for_paste.platform,
+                        &text,
+                        cfg.restore_clipboard,
+                        target_window,
+                    );
+                    let entry = state_for_paste.history.lock().add(
+                        text,
                         kind,
-                        &cfg.tone_mode,
+                        &tone,
                         selected_source,
                         latency_ms,
                     );
-                    let history_saved = match entry {
-                        Ok(entry) => {
-                            let _ = app_clone.emit("history-updated", &entry);
-                            true
-                        }
-                        Err(err) => {
-                            eprintln!("[voxtype] {err}");
-                            false
-                        }
-                    };
-
-                    // Auto-paste at active cursor position
-                    let plat = state_clone.platform.clone();
-                    let restore = cfg.restore_clipboard;
-                    let pasted = tauri::async_runtime::spawn_blocking(move || {
-                        clipboard::paste_text(&plat, &cleaned, restore, target_window)
-                    })
-                    .await
-                    .unwrap_or(false);
-                    match (pasted, history_saved) {
-                        (true, true) => hide_pill(&app_clone),
-                        (true, false) => show_temporary_error(
-                            &app_clone,
-                            &state_clone,
-                            "Pasted, but couldn’t save History.",
-                        ),
-                        (false, true) => show_temporary_error(
-                            &app_clone,
-                            &state_clone,
-                            "Couldn’t paste. Open History to copy.",
-                        ),
-                        (false, false) => show_temporary_error(
-                            &app_clone,
-                            &state_clone,
-                            "Couldn’t paste or save History.",
-                        ),
+                    (pasted, entry)
+                })
+                .await
+                .unwrap_or_else(|err| (false, Err(err.to_string())));
+                let history_saved = match entry {
+                    Ok(entry) => {
+                        let _ = app_clone.emit("history-updated", &entry);
+                        true
                     }
-                } else {
-                    hide_pill(&app_clone);
+                    Err(err) => {
+                        eprintln!("[voxtype] {err}");
+                        false
+                    }
+                };
+                match (pasted, history_saved) {
+                    (true, true) if unpolished => show_temporary_error(
+                        &app_clone,
+                        &state_clone,
+                        "Pasted the transcript. Polishing was unavailable.",
+                    ),
+                    (true, true) => hide_pill(&app_clone),
+                    (true, false) => show_temporary_error(
+                        &app_clone,
+                        &state_clone,
+                        "Pasted, but couldn’t save History.",
+                    ),
+                    (false, true) => show_temporary_error(
+                        &app_clone,
+                        &state_clone,
+                        "Couldn’t paste. Open History to copy.",
+                    ),
+                    (false, false) => show_temporary_error(
+                        &app_clone,
+                        &state_clone,
+                        "Couldn’t paste or save History.",
+                    ),
                 }
             }
             Err(err) => {

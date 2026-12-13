@@ -222,8 +222,8 @@ mod win32_hook {
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
-        KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP,
-        WM_SYSKEYDOWN, WM_SYSKEYUP,
+        KBDLLHOOKSTRUCT, LLKHF_EXTENDED, MSG, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN,
+        WM_SYSKEYUP,
     };
 
     struct GlobalCtx {
@@ -275,7 +275,8 @@ mod win32_hook {
             let kb = &*(lparam as *const KBDLLHOOKSTRUCT);
             let is_down = wparam as u32 == WM_KEYDOWN || wparam as u32 == WM_SYSKEYDOWN;
             let is_up = wparam as u32 == WM_KEYUP || wparam as u32 == WM_SYSKEYUP;
-            if (is_down || is_up) && kb.flags & LLKHF_INJECTED == 0 {
+            // Skip VoxType's copy/paste keys while accepting accessibility keyboard input.
+            if (is_down || is_up) && kb.dwExtraInfo != crate::clipboard::VOXTYPE_CLIPBOARD_INPUT {
                 if let Some(ctx) = CTX.get() {
                     let token = vk_to_token(kb.vkCode, kb.flags & LLKHF_EXTENDED != 0);
                     handle_key_event(&ctx.state, &ctx.suspended, &token, is_down);

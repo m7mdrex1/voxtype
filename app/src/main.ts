@@ -14,10 +14,14 @@ let recordingTarget: "dictate" | "edit" | null = null;
 let pendingLeftAlt = false;
 let pendingHotkeyRequest = false;
 let historyRequest = 0;
+let historySearchTimer = 0;
+let savedSnapshot = "";
+let saving = false;
 
 // DOM refs
 const platformBadge = document.getElementById("platform-badge") as HTMLSpanElement;
-const configPathLabel = document.getElementById("config-path-label") as HTMLSpanElement;
+const content = document.querySelector<HTMLElement>("#settings-content")!;
+const shortcutInstruction = document.querySelector<HTMLElement>("#shortcut-instruction")!;
 const dictateHkDisplay = document.getElementById("dictate-hk-display") as HTMLSpanElement;
 const dictateHkBtn = document.getElementById("dictate-hk-btn") as HTMLButtonElement;
 const editHkDisplay = document.getElementById("edit-hk-display") as HTMLSpanElement;
@@ -40,17 +44,27 @@ const langPresetSelect = document.getElementById("lang-preset-select") as HTMLSe
 const langPromptInput = document.getElementById("lang-prompt-input") as HTMLTextAreaElement;
 
 const dictInput = document.getElementById("dict-input") as HTMLInputElement;
-const dictAddBtn = document.getElementById("dict-add-btn") as HTMLButtonElement;
-const dictList = document.getElementById("dict-list") as HTMLDivElement;
+const dictionaryForm = document.querySelector<HTMLFormElement>("#dictionary-form")!;
+const dictionaryEmpty = document.querySelector<HTMLElement>("#dictionary-empty")!;
+const dictList = document.querySelector<HTMLUListElement>("#dict-list")!;
 
 const historySearch = document.getElementById("history-search") as HTMLInputElement;
 const historyClearBtn = document.getElementById("history-clear-btn") as HTMLButtonElement;
-const historyList = document.getElementById("history-list") as HTMLDivElement;
+const historyList = document.querySelector<HTMLUListElement>("#history-list")!;
+const historyBrowser = document.querySelector<HTMLElement>("#history-browser")!;
+const historyDetail = document.querySelector<HTMLElement>("#history-detail")!;
+const historyEmpty = document.querySelector<HTMLElement>("#history-empty-state")!;
+let selectedHistoryId: string | undefined;
+const historySummary = document.querySelector<HTMLElement>("#history-summary")!;
+const historyDialog = document.querySelector<HTMLDialogElement>("#history-dialog")!;
+const historyDate = new Intl.DateTimeFormat(undefined, {
+  month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
+});
 const saveBtn = document.getElementById("save-btn") as HTMLButtonElement;
 const settingsStatus = document.getElementById("settings-status") as HTMLParagraphElement;
 
 async function initUpdates() {
-  const card = document.querySelector<HTMLElement>("#updates-card")!;
+  const navButton = document.querySelector<HTMLButtonElement>("#nav-updates")!;
   const version = document.querySelector<HTMLElement>("#update-version")!;
   const status = document.querySelector<HTMLElement>("#update-status")!;
   const checkBtn = document.querySelector<HTMLButtonElement>("#check-update-btn")!;
@@ -66,10 +80,14 @@ async function initUpdates() {
     checkBtn.disabled = true;
     installBtn.classList.add("hidden");
     available = null;
+    navButton.classList.remove("update-available");
+    navButton.removeAttribute("aria-label");
     if (userInitiated) updateStatus("Checking GitHub for updates…");
     try {
       available = await invoke<string | null>("check_app_update");
       if (available) {
+        navButton.classList.add("update-available");
+        navButton.setAttribute("aria-label", "Updates, new version available");
         updateStatus(`VoxType ${available} is available. Save any settings before installing.`);
         installBtn.classList.remove("hidden");
       } else if (userInitiated) {
@@ -98,8 +116,7 @@ async function initUpdates() {
     }
   };
 
-  version.textContent = `Installed version ${await getVersion()}`;
-  card.classList.remove("hidden");
+  version.textContent = await getVersion().catch(() => "Version unavailable");
   await check(false);
 }
 
@@ -134,7 +151,10 @@ function formatHotkey(combo: string): string {
     .join(" + ");
 }
 
-function switchTab(tabName: string) {
+function switchTab(tabName: string, focusHeading = false) {
+  const panel = document.getElementById(`tab-${tabName}`);
+  if (!panel || document.getElementById(`nav-${tabName}`)?.classList.contains("hidden")) return;
+  if (recordingTarget) void stopHotkeyRecording();
   document.querySelectorAll<HTMLButtonElement>(".tab").forEach((b) => {
     const active = b.dataset.tab === tabName;
     b.classList.toggle("active", active);
@@ -142,8 +162,11 @@ function switchTab(tabName: string) {
     else b.removeAttribute("aria-current");
   });
   document.querySelectorAll<HTMLElement>(".panel").forEach((p) => {
-    p.classList.toggle("active", p.id === `tab-${tabName}`);
+    p.hidden = p !== panel;
+    p.classList.toggle("active", p === panel);
   });
+  content.scrollTop = 0;
+  if (focusHeading) panel.querySelector("h1")?.focus({ preventScroll: true });
   if (tabName === "history") {
     void loadHistory();
   }
@@ -160,8 +183,10 @@ async function stopHotkeyRecording() {
   recordingTarget = null;
   dictateHkBtn.classList.remove("recording");
   editHkBtn.classList.remove("recording");
-  dictateHkBtn.textContent = "Change Hotkey";
-  editHkBtn.textContent = "Change Hotkey";
+  dictateHkBtn.textContent = "Change";
+  dictateHkBtn.setAttribute("aria-label", "Change dictation shortcut");
+  editHkBtn.textContent = "Change";
+  editHkBtn.setAttribute("aria-label", "Change voice edit shortcut");
   dictateHkDisplay.textContent = formatHotkey(currentConfig.dictate_hotkey);
   editHkDisplay.textContent = formatHotkey(currentConfig.edit_hotkey);
   try {
@@ -177,7 +202,10 @@ async function startHotkeyRecording(target: "dictate" | "edit") {
   const wasRecording = recordingTarget === target;
   try {
     await stopHotkeyRecording();
-    if (wasRecording) return;
+    if (wasRecording) {
+      updateSaveState();
+      return;
+    }
     await invoke("set_hotkey_suspended", { suspended: true });
     if (!document.hasFocus()) {
       await invoke("set_hotkey_suspended", { suspended: false });
@@ -188,8 +216,9 @@ async function startHotkeyRecording(target: "dictate" | "edit") {
     const btn = target === "dictate" ? dictateHkBtn : editHkBtn;
     const disp = target === "dictate" ? dictateHkDisplay : editHkDisplay;
     btn.classList.add("recording");
-    btn.textContent = "Press keys… (Esc)";
-    disp.textContent = "Listening for shortcut…";
+    btn.textContent = "Cancel";
+    btn.setAttribute("aria-label", "Cancel shortcut capture");
+    disp.textContent = "Press shortcut";
     showFeedback(target === "dictate"
       ? "Tap Left Alt, press a key combination, or press F1–F12. Esc cancels."
       : "Press a modifier plus a key, or F1–F12. Esc cancels.", "info");
@@ -219,7 +248,8 @@ window.addEventListener("keyup", (e) => {
   e.preventDefault();
   currentConfig.dictate_hotkey = "left_alt";
   void stopHotkeyRecording();
-  showFeedback("Left Alt recorded. Save Settings to apply it.", "info");
+  updateSaveState();
+  showFeedback("Left Alt captured.", "info");
 });
 window.addEventListener("keydown", (e) => {
   if (!recordingTarget) return;
@@ -257,58 +287,78 @@ window.addEventListener("keydown", (e) => {
     currentConfig.edit_hotkey = combo;
   }
   void stopHotkeyRecording();
-  showFeedback("Shortcut recorded. Save Settings to apply it.", "info");
+  updateSaveState();
+  showFeedback("Shortcut captured.", "info");
 });
 
-function renderDictionary() {
-  dictList.innerHTML = "";
-  if (currentConfig.custom_dictionary.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "hint";
-    empty.textContent = "No custom words added yet.";
-    dictList.appendChild(empty);
-    return;
-  }
+function makeIcon(name: string) {
+  const ns = "http://www.w3.org/2000/svg";
+  const icon = document.createElementNS(ns, "svg");
+  icon.classList.add("icon");
+  icon.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(ns, "use");
+  use.setAttribute("href", `#icon-${name}`);
+  icon.append(use);
+  return icon;
+}
 
+function renderDictionary() {
+  dictList.replaceChildren();
+  dictionaryEmpty.hidden = currentConfig.custom_dictionary.length > 0;
   currentConfig.custom_dictionary.forEach((term, idx) => {
-    const chip = document.createElement("span");
-    chip.className = "chip";
-    chip.textContent = term;
+    const row = document.createElement("li");
+    row.className = "dict-term";
+    const label = document.createElement("span");
+    label.dir = "auto";
+    label.textContent = term;
     const del = document.createElement("button");
-    del.textContent = "×";
+    del.className = "btn quiet icon-btn";
+    del.append(makeIcon("close"));
     del.title = "Remove";
     del.setAttribute("aria-label", `Remove ${term}`);
     del.onclick = () => {
       currentConfig.custom_dictionary.splice(idx, 1);
       renderDictionary();
+      updateSaveState();
+      const next = dictList.querySelectorAll("button")[idx] ?? dictList.querySelector("li:last-child button");
+      if (next instanceof HTMLButtonElement) next.focus();
+      else dictInput.focus();
     };
-    chip.appendChild(del);
-    dictList.appendChild(chip);
+    row.append(label, del);
+    dictList.appendChild(row);
   });
 }
 
 function addDictionaryTerm() {
   const val = dictInput.value.trim();
   if (!val) return;
-  if (!currentConfig.custom_dictionary.some((t) => t.toLowerCase() === val.toLowerCase())) {
-    currentConfig.custom_dictionary.push(val);
-    renderDictionary();
+  if (currentConfig.custom_dictionary.some((t) => t.toLowerCase() === val.toLowerCase())) {
+    showFeedback("That term is already in your dictionary.");
+    dictInput.focus();
+    return;
   }
+  currentConfig.custom_dictionary.push(val);
+  renderDictionary();
   dictInput.value = "";
+  dictInput.focus();
+  updateSaveState();
 }
 
 async function populateMicrophones(selected: string | null) {
+  refreshMicsBtn.disabled = true;
   let devices: AudioDeviceInfo[];
   try {
     devices = await invoke<AudioDeviceInfo[]>("list_microphones");
   } catch (err) {
     showFeedback(`Couldn’t list microphones. ${err}`);
-    devices = [];
+    return;
+  } finally {
+    refreshMicsBtn.disabled = false;
   }
   micSelect.innerHTML = "";
   const defOpt = document.createElement("option");
   defOpt.value = "";
-  defOpt.textContent = "System Default Microphone";
+  defOpt.textContent = "System default";
   micSelect.appendChild(defOpt);
 
   for (const dev of devices) {
@@ -329,6 +379,7 @@ function collectConfig(): AppConfig {
   );
   return {
     ...currentConfig,
+    custom_dictionary: [...currentConfig.custom_dictionary],
     gemini_api_key: apiKeyInput.value.trim(),
     model_name: modelInput.value.trim() || "gemini-3.5-flash-lite",
     trigger_mode: modeRadio?.value === "hold" ? "hold" : "toggle",
@@ -341,41 +392,104 @@ function collectConfig(): AppConfig {
   };
 }
 
+function updateSaveState() {
+  if (!savedSnapshot) return;
+  const dirty = JSON.stringify(collectConfig()) !== savedSnapshot;
+  saveBtn.disabled = saving || !dirty;
+  if (!saving) showFeedback(dirty ? "Unsaved changes" : "All changes saved", "info");
+}
+
+function updateShortcutInstruction() {
+  const hold = document.querySelector<HTMLInputElement>('[name="trigger-mode"]:checked')?.value === "hold";
+  shortcutInstruction.textContent = hold ? "Hold to speak. Release to transcribe." : "Tap to start. Tap again to transcribe.";
+}
+
+function showHistoryEmpty(searching: boolean) {
+  const empty = document.createElement("div");
+  empty.className = "history-empty";
+  const title = document.createElement("h2");
+  title.textContent = searching ? "No matching entries" : "No transcriptions yet";
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = searching ? "Try another word or clear the search." : `Use ${formatHotkey(currentConfig.dictate_hotkey)} to start dictating.`;
+  empty.append(title, hint);
+  historyEmpty.replaceChildren(empty);
+}
+
 async function loadHistory() {
   const request = ++historyRequest;
   const query = historySearch.value;
+  historyList.setAttribute("aria-busy", "true");
   let entries: HistoryEntry[];
   try {
     entries = await invoke<HistoryEntry[]>("get_history", { query });
   } catch (err) {
-    if (request === historyRequest) showFeedback(`Couldn’t load history. ${err}`);
+    if (request === historyRequest) {
+      historySummary.textContent = "Couldn’t load history.";
+      showFeedback(`Couldn’t load history. ${err}`);
+    }
     return;
+  } finally {
+    if (request === historyRequest) historyList.setAttribute("aria-busy", "false");
   }
   if (request !== historyRequest) return;
-  historyList.innerHTML = "";
+  historyList.replaceChildren();
+  historyEmpty.replaceChildren();
+  historyBrowser.hidden = entries.length === 0;
+  historySummary.textContent = entries.length ? `${entries.length} ${entries.length === 1 ? "entry" : "entries"}` : "";
+  if (!query.trim() || entries.length) historyClearBtn.disabled = entries.length === 0;
   if (entries.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "hint";
-    empty.style.textAlign = "center";
-    empty.style.padding = "36px 0";
-    empty.textContent = query.trim() ? "No matching transcriptions." : "No transcriptions yet.";
-    historyList.appendChild(empty);
+    selectedHistoryId = undefined;
+    showHistoryEmpty(Boolean(query.trim()));
     return;
+  }
+
+  function selectEntry(entry: HistoryEntry) {
+    selectedHistoryId = entry.id;
+    for (const option of historyList.querySelectorAll<HTMLButtonElement>(".history-entry")) {
+      if (option.dataset.id === entry.id) option.setAttribute("aria-current", "true");
+      else option.removeAttribute("aria-current");
+    }
+    renderHistoryDetail(entry);
   }
 
   for (const entry of entries) {
-    const card = document.createElement("div");
-    card.className = "history-card";
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.className = "history-entry";
+    button.dataset.id = entry.id;
+    button.setAttribute("aria-controls", "history-detail");
+    const stamp = document.createElement("span");
+    stamp.className = "hint";
+    stamp.textContent = formatHistoryDate(entry.timestamp);
+    const snippet = document.createElement("span");
+    snippet.className = "history-entry-preview";
+    snippet.dir = "auto";
+    snippet.textContent = entry.text;
+    button.append(stamp, snippet);
+    button.onclick = () => selectEntry(entry);
+    item.append(button);
+    historyList.append(item);
+  }
+  selectEntry(entries.find((entry) => entry.id === selectedHistoryId) ?? entries[0]);
+}
 
+function formatHistoryDate(timestamp: string) {
+  const date = new Date(timestamp.replace(" ", "T"));
+  return Number.isNaN(date.getTime()) ? timestamp : historyDate.format(date);
+}
+
+function renderHistoryDetail(entry: HistoryEntry) {
     const meta = document.createElement("div");
     meta.className = "history-meta";
 
     const kind = document.createElement("span");
     kind.className = `kind-pill ${entry.kind}`;
-    kind.textContent = entry.kind === "edit" ? "Voice Edit" : "Dictate";
+    kind.textContent = entry.kind === "edit" ? "Voice edit" : "Dictation";
 
-    const ts = document.createElement("span");
-    ts.textContent = `${entry.timestamp} • ${entry.tone}`;
+    const ts = document.createElement("time");
+    ts.dateTime = entry.timestamp.replace(" ", "T");
+    ts.textContent = formatHistoryDate(entry.timestamp);
 
     meta.append(kind, ts);
 
@@ -386,12 +500,9 @@ async function loadHistory() {
       meta.appendChild(lat);
     }
 
-    const spacer = document.createElement("span");
-    spacer.className = "spacer";
-
     const copyBtn = document.createElement("button");
-    copyBtn.className = "btn";
-    copyBtn.textContent = "Copy";
+    copyBtn.className = "btn button-icon";
+    copyBtn.append(makeIcon("copy"), "Copy");
     copyBtn.onclick = async () => {
       try {
         if (!await invoke<boolean>("copy_text", { text: entry.text })) {
@@ -399,34 +510,38 @@ async function loadHistory() {
           return;
         }
         copyBtn.textContent = "Copied!";
-        setTimeout(() => (copyBtn.textContent = "Copy"), 1100);
+        setTimeout(() => copyBtn.replaceChildren(makeIcon("copy"), "Copy"), 1100);
       } catch (err) {
         showFeedback(String(err));
       }
     };
 
     const delBtn = document.createElement("button");
-    delBtn.className = "btn";
-    delBtn.textContent = "×";
+    delBtn.className = "btn danger";
+    delBtn.textContent = "Delete";
     delBtn.setAttribute("aria-label", "Delete transcription");
     delBtn.onclick = async () => {
       try {
+        delBtn.disabled = true;
         await invoke("delete_history_entry", { id: entry.id });
         await loadHistory();
+        historySearch.focus();
       } catch (err) {
         showFeedback(String(err));
+        delBtn.disabled = false;
       }
     };
 
-    meta.append(spacer, copyBtn, delBtn);
+    const actions = document.createElement("div");
+    actions.className = "history-actions";
+    actions.append(copyBtn, delBtn);
 
     const body = document.createElement("div");
     body.className = "history-text";
+    body.dir = "auto";
     body.textContent = entry.text;
 
-    card.append(meta, body);
-    historyList.appendChild(card);
-  }
+    historyDetail.replaceChildren(meta, body, actions);
 }
 
 async function init() {
@@ -446,10 +561,11 @@ async function init() {
 
   currentConfig = cfg;
   if (platform.os_kind === "windows") {
+    document.querySelector("#nav-updates")?.classList.remove("hidden");
     void initUpdates().catch((err) => showFeedback(`Couldn’t initialize updates. ${err}`));
   }
-  platformBadge.textContent = platform.summary;
-  configPathLabel.textContent = `Config: ${cfgPath}`;
+  platformBadge.textContent = platform.os_kind === "windows" ? "Windows" : platform.summary;
+  platformBadge.title = `Settings file: ${cfgPath}`;
 
   if (platform.missing_linux_tools.length > 0) {
     linuxWarning.textContent = `Linux helper tools recommended: ${platform.missing_linux_tools.join(", ")}`;
@@ -463,6 +579,7 @@ async function init() {
     `input[name="trigger-mode"][value="${cfg.trigger_mode}"]`
   );
   if (radio) radio.checked = true;
+  updateShortcutInstruction();
 
   autoDetectCb.checked = cfg.auto_detect_selection;
   restoreClipCb.checked = cfg.restore_clipboard;
@@ -473,14 +590,17 @@ async function init() {
     ? cfg.language_preset
     : "Custom";
   langPromptInput.value = cfg.language_instruction;
+  if (cfg.input_device_name) {
+    micSelect.append(new Option(cfg.input_device_name, cfg.input_device_name, true, true));
+  }
 
   renderDictionary();
-  await populateMicrophones(cfg.input_device_name);
-  await loadHistory();
+  savedSnapshot = JSON.stringify(collectConfig());
+  updateSaveState();
+  void populateMicrophones(cfg.input_device_name);
 
-  // Events
   document.querySelectorAll<HTMLButtonElement>(".tab").forEach((b) => {
-    b.onclick = () => switchTab(b.dataset.tab || "general");
+    b.onclick = () => switchTab(b.dataset.tab || "general", true);
   });
 
   dictateHkBtn.onclick = () => void startHotkeyRecording("dictate");
@@ -495,6 +615,7 @@ async function init() {
     const isPass = apiKeyInput.type === "password";
     apiKeyInput.type = isPass ? "text" : "password";
     toggleKeyBtn.textContent = isPass ? "Hide" : "Show";
+    toggleKeyBtn.setAttribute("aria-pressed", String(isPass));
   };
 
   testKeyBtn.onclick = async () => {
@@ -540,41 +661,78 @@ async function init() {
     if (presetText) langPromptInput.value = presetText;
   };
 
-  dictAddBtn.onclick = addDictionaryTerm;
-  dictInput.onkeydown = (e) => {
-    if (e.key === "Enter") addDictionaryTerm();
+  langPromptInput.oninput = () => {
+    if (langPromptInput.value !== LANGUAGE_PRESETS[langPresetSelect.value]) {
+      langPresetSelect.value = "Custom";
+    }
   };
 
-  historySearch.oninput = () => void loadHistory();
-  historyClearBtn.onclick = async () => {
-    if (!window.confirm("Permanently clear all transcription history?")) return;
+  content.addEventListener("input", (event) => {
+    if (event.target instanceof HTMLElement && event.target.closest("#tab-general, #tab-ai")) {
+      updateShortcutInstruction();
+      updateSaveState();
+    }
+  });
+
+  dictionaryForm.onsubmit = (event) => {
+    event.preventDefault();
+    addDictionaryTerm();
+  };
+
+  historySearch.oninput = () => {
+    clearTimeout(historySearchTimer);
+    historySearchTimer = window.setTimeout(() => void loadHistory(), 120);
+  };
+  historyClearBtn.onclick = () => {
+    historyDialog.returnValue = "";
+    historyDialog.showModal();
+  };
+  historyDialog.onclose = async () => {
+    if (historyDialog.returnValue !== "clear") return;
+    historyClearBtn.disabled = true;
     try {
       await invoke("clear_history");
+      historySearch.value = "";
       await loadHistory();
+      historySearch.focus();
+      showFeedback("History cleared.", "ok");
     } catch (err) {
       showFeedback(String(err));
+      historyClearBtn.disabled = false;
     }
   };
 
   saveBtn.onclick = async () => {
-    saveBtn.disabled = true;
+    if (saving || saveBtn.disabled) return;
+    saving = true;
+    updateSaveState();
+    showFeedback("Saving…", "info");
+    let error: string | undefined;
     try {
       await stopHotkeyRecording();
-      currentConfig = await invoke<AppConfig>("save_app_config", {
-        newConfig: collectConfig(),
-      });
-      showFeedback("Settings saved.", "ok");
+      const draft = collectConfig();
+      await invoke("save_app_config", { newConfig: draft });
+      savedSnapshot = JSON.stringify(draft);
     } catch (err) {
-      showFeedback(`Save failed. ${err}`);
+      error = `Save failed. ${err}`;
     } finally {
-      saveBtn.disabled = false;
+      saving = false;
+      updateSaveState();
     }
+    if (error) showFeedback(error);
   };
 
+  window.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || historyDialog.open || !(event.ctrlKey || event.metaKey)
+      || event.key.toLowerCase() !== "s") return;
+    event.preventDefault();
+    saveBtn.click();
+  });
   await listen<string>("open-tab", (e) => switchTab(e.payload));
   switchTab(await invoke<string>("get_settings_tab"));
-  await listen("history-updated", () => void loadHistory());
-  saveBtn.disabled = false;
+  await listen("history-updated", () => {
+    if (!document.querySelector<HTMLElement>("#tab-history")?.hidden) void loadHistory();
+  });
 }
 
 void init().catch((err) => showFeedback(`Couldn’t load settings. ${err}`));

@@ -30,6 +30,7 @@ jobs:
       - run: npm run build
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - run: cargo clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
 
   release:
     if: github.repository == 'm7mdrex1/voxtype' && startsWith(github.ref, 'refs/tags/v')

@@ -2,6 +2,26 @@
 
 Get public downloads from [GitHub Releases](https://github.com/m7mdrex1/voxtype/releases). The inventory below describes local artifacts in `<version>/windows-x64/`. Local binaries, installer signatures, and updater manifests are excluded from Git. Use the [handoff guide](../handoff/HANDOFF.md) to reproduce the build.
 
+## 2.1.2 · Windows x64
+
+| Local artifact under `2.1.2/windows-x64/` | SHA-256 |
+| --- | --- |
+| `VoxType_2.1.2_x64-setup.exe` | `573031D70B112E36D0D6370632D4CB1511E19664F7063E59C2FA6C80E86A740F` |
+| `VoxType_2.1.2_x64-setup.exe.sig` | `6371F0A8E845260B1A7C3A7710C2EE5866F29D539B699DEFF22C817FE82D44C3` |
+| `VoxType.exe` | `B3029D8A76158CA49DAA0DDC7ABA63A70513097E530D391A6DA1E71D33E8C36E` |
+
+These hashes describe the local build. Confirm downloads from GitHub against the checksum file attached to the [2.1.2 release](https://github.com/m7mdrex1/voxtype/releases/tag/v2.1.2). The local desktop redesign passed targeted Defender scans and remained running with real-time protection enabled. See the [handoff](../handoff/HANDOFF.md) for verification and remaining checks.
+
+## 2.1.1 · Windows x64
+
+| Local artifact under `2.1.1/windows-x64/` | SHA-256 |
+| --- | --- |
+| `VoxType_2.1.1_x64-setup.exe` | `C196EF3A87F3484FBF4933AA6F9823F20B2542F00EDEEC0A894929C2282FB393` |
+| `VoxType_2.1.1_x64-setup.exe.sig` | `F8E019A5AD3E36326A71479B8B822EECF036FFF7BE000C99CF4E7341FD20B923` |
+| `VoxType.exe` | `5F096EC3B7F0A640A6D3112FEEE8502B83C92A38D479E5AB6AE1826419871223` |
+
+Local maintenance build with a verified Tauri updater signature. Defender real-time protection quarantined the installed executable after an earlier clean on-demand scan. Distribution and further installed testing are pending review of the detection. See the [handoff](../handoff/HANDOFF.md) for the test results.
+
 ## 2.1.0 · Windows x64
 
 | Local artifact under `2.1.0/windows-x64/` | SHA-256 |

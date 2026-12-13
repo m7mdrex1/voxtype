@@ -7,6 +7,9 @@ use uuid::Uuid;
 
 use crate::platform::PlatformInfo;
 
+#[cfg(target_os = "windows")]
+pub const VOXTYPE_CLIPBOARD_INPUT: usize = 0x5654_4342;
+
 pub fn get_clipboard_text(platform: &PlatformInfo) -> String {
     #[cfg(target_os = "linux")]
     if platform.display_server == "wayland" && platform.has_wl_clipboard {
@@ -88,9 +91,53 @@ pub fn foreground_window() -> Option<isize> {
 }
 
 #[cfg(target_os = "windows")]
+fn send_native_edit_command(ch: char) -> Option<bool> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetClassNameW, GetGUIThreadInfo, GetWindowLongW, SendMessageTimeoutW, ES_READONLY,
+        GUITHREADINFO, GWL_STYLE, SMTO_ABORTIFHUNG, SMTO_ERRORONEXIT, WM_COPY, WM_PASTE,
+    };
+
+    let mut info: GUITHREADINFO = unsafe { std::mem::zeroed() };
+    info.cbSize = std::mem::size_of::<GUITHREADINFO>() as u32;
+    let mut name = [0; 128];
+    let length = unsafe {
+        if GetGUIThreadInfo(0, &mut info) == 0 || info.hwndFocus.is_null() {
+            return None;
+        }
+        GetClassNameW(info.hwndFocus, name.as_mut_ptr(), name.len() as i32)
+    };
+    let name = String::from_utf16_lossy(&name[..length.max(0) as usize]).to_ascii_lowercase();
+    if name != "edit" && !name.starts_with("richedit") && !name.starts_with("windowsforms10.edit.")
+    {
+        return None;
+    }
+    let message = if ch.eq_ignore_ascii_case(&'c') {
+        WM_COPY
+    } else {
+        let style = unsafe { GetWindowLongW(info.hwndFocus, GWL_STYLE) };
+        if style & ES_READONLY != 0 {
+            return Some(false);
+        }
+        WM_PASTE
+    };
+    let mut result = 0;
+    Some(unsafe {
+        SendMessageTimeoutW(
+            info.hwndFocus,
+            message,
+            0,
+            0,
+            SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT,
+            150,
+            &mut result,
+        ) != 0
+    })
+}
+
+#[cfg(target_os = "windows")]
 fn send_ctrl_key_native(vk_char: u16) -> bool {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_CONTROL,
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_LCONTROL,
     };
 
     let make_key = |vk: u16, up: bool| INPUT {
@@ -101,16 +148,16 @@ fn send_ctrl_key_native(vk_char: u16) -> bool {
                 wScan: 0,
                 dwFlags: if up { KEYEVENTF_KEYUP } else { 0 },
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: VOXTYPE_CLIPBOARD_INPUT,
             },
         },
     };
 
     let inputs = [
-        make_key(VK_CONTROL, false),
+        make_key(VK_LCONTROL, false),
         make_key(vk_char, false),
         make_key(vk_char, true),
-        make_key(VK_CONTROL, true),
+        make_key(VK_LCONTROL, true),
     ];
 
     unsafe {
@@ -127,7 +174,7 @@ fn send_shortcut(platform: &PlatformInfo, ch: char) -> bool {
     {
         let _ = platform;
         let vk = ch.to_ascii_uppercase() as u16;
-        send_ctrl_key_native(vk)
+        send_native_edit_command(ch).unwrap_or_else(|| send_ctrl_key_native(vk))
     }
 
     #[cfg(target_os = "linux")]
