@@ -10,7 +10,7 @@ Get public downloads from [GitHub Releases](https://github.com/m7mdrex1/voxtype/
 | `VoxType_2.1.2_x64-setup.exe.sig` | `6371F0A8E845260B1A7C3A7710C2EE5866F29D539B699DEFF22C817FE82D44C3` |
 | `VoxType.exe` | `B3029D8A76158CA49DAA0DDC7ABA63A70513097E530D391A6DA1E71D33E8C36E` |
 
-These hashes describe the local build. Confirm downloads from GitHub against the checksum file attached to the [2.1.2 release](https://github.com/m7mdrex1/voxtype/releases/tag/v2.1.2). The local desktop redesign passed targeted Defender scans and remained running with real-time protection enabled. See the [handoff](../handoff/HANDOFF.md) for verification and remaining checks.
+These hashes describe the local build. Confirm GitHub downloads against the [published SHA-256 checksums](https://github.com/m7mdrex1/voxtype/releases/download/v2.1.2/SHA256SUMS.txt). The GitHub-built installer passed signature verification and a Microsoft Defender scan. The local desktop build stayed running with real-time protection enabled. See the [handoff](../handoff/HANDOFF.md) for verification and remaining checks.
 
 ## 2.1.1 · Windows x64
 

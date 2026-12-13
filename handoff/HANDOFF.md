@@ -39,7 +39,7 @@ For a Windows smoke test, launch the portable release and confirm the startup ta
 
 1. Set the same new stable version in `app/package.json`, `app/package-lock.json`, `app/src-tauri/Cargo.toml`, and `app/src-tauri/tauri.conf.json`. Refresh Cargo.lock and run the verification commands.
 2. Commit the change and push it to GitHub. Create and push a matching tag such as `v2.1.1`. The [Windows workflow](../.github/workflows/windows.yml) runs verification before it builds the NSIS installer and attaches its updater signature and `latest.json` to a draft release.
-3. Review the draft under [GitHub Releases](https://github.com/m7mdrex1/voxtype/releases). Verify the Windows x64 setup executable, its `.sig` file, and the version and asset URL in `latest.json`. Test the installer on a test profile before publishing. Set the stable release as latest when publishing so installed clients can find its update manifest.
+3. Review the draft under [GitHub Releases](https://github.com/m7mdrex1/voxtype/releases). Verify the Windows x64 setup executable, its `.sig` file, and the version and asset URL in `latest.json`. Test the installer on a test profile before publishing. Attach `SHA256SUMS.txt` and set the stable release as latest so installed clients can find its update manifest. Confirm that the installer and manifest download without signing in.
 4. Users on 2.0.x install 2.1.0 or later once. On updater-enabled Windows installations, VoxType checks on startup and only installs when the user selects **Install Update**. Test the update using an older installed updater-enabled build and a newer published stable version.
 
 GitHub Actions uses the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The key and password backups are outside the checkout in `%LOCALAPPDATA%\VoxTypeReleaseSigning` on the maintainer’s current Windows account. Keep a secure backup of both. The public key embedded in the app verifies update signatures. Losing the matching private key prevents already-installed copies from accepting future updates signed with a different key. Tauri updater signing is separate from Windows Authenticode code signing. [Tauri updater](https://v2.tauri.app/plugin/updater/) · [GitHub release workflow](https://v2.tauri.app/distribute/pipelines/github/)
@@ -52,10 +52,10 @@ GitHub Actions uses the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAUR
 
 ## Change history
 
-### 2026-12-13 · Prepare the public 2.1.2 release
+### 2026-12-13 · Publish the public 2.1.2 release
 
 - Added setup, usage, and troubleshooting documentation plus public screenshots captured with synthetic data. Added contributor instructions, private security reporting guidance, and a bug report form. Added strict Clippy to the Windows CI job.
-- The Windows installer, updater signature, and manifest are distributed through GitHub Releases. The published installer is accompanied by SHA-256 checksums.
+- Published the Windows x64 installer, updater signature, manifest, and SHA-256 checksums. Windows CI passed the frontend build, Rust formatting, ten tests, strict Clippy, and signed NSIS packaging. Verified the package signature with the embedded public key and scanned the GitHub-built setup with Microsoft Defender while real-time protection was on. Verified the public Windows download and the updater download returned the same bytes, and checked the tagged source archive. A successful upgrade between two published versions remains unverified. [Release](https://github.com/m7mdrex1/voxtype/releases/tag/v2.1.2) · [Windows CI](https://github.com/m7mdrex1/voxtype/actions/runs/49047864090)
 
 ### 2026-12-13 · Build and install 2.1.2 on Windows
 
