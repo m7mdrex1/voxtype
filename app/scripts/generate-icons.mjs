@@ -49,76 +49,54 @@ function encodePng(width, height, rgba) {
   ]);
 }
 
-function renderIcon(size) {
-  const buf = Buffer.alloc(size * size * 4);
-  const s = size;
-  const cx = s * 0.5;
-  const pad = s * 0.06;
-  const rad = s * 0.26;
+// The Settings mark, using the same five rounded waveform strokes as the Dictation icon.
+const bars = [
+  { x: 0.26, halfHeight: 0.055 },
+  { x: 0.37, halfHeight: 0.138 },
+  { x: 0.50, halfHeight: 0.245 },
+  { x: 0.63, halfHeight: 0.138 },
+  { x: 0.74, halfHeight: 0.055 },
+];
 
-  for (let y = 0; y < s; y++) {
-    for (let x = 0; x < s; x++) {
+function renderIcon(size) {
+  const pixels = Buffer.alloc(size * size * 4);
+  const center = size / 2;
+  const cornerRadius = size * 0.19;
+  const edge = size * 0.48 - cornerRadius;
+  const borderWidth = Math.max(0.85, size * 0.038);
+  const strokeRadius = Math.max(0.56, size * 0.026);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
       const px = x + 0.5;
       const py = y + 0.5;
+      const dx = Math.abs(px - center) - edge;
+      const dy = Math.abs(py - center) - edge;
+      const boxDistance =
+        Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) +
+        Math.min(Math.max(dx, dy), 0) -
+        cornerRadius;
+      const alpha = Math.max(0, Math.min(1, 0.5 - boxDistance));
+      if (!alpha) continue;
 
-      // Signed distance to rounded square background
-      const qx = Math.abs(px - cx) - (s * 0.5 - pad - rad);
-      const qy = Math.abs(py - cx) - (s * 0.5 - pad - rad);
-      const distBg =
-        Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) +
-        Math.min(Math.max(qx, qy), 0) -
-        rad;
-
-      if (distBg > 0.75) continue;
-      const bgAlpha = Math.max(0, Math.min(1, 0.75 - distBg));
-
-      // Indigo gradient (#6366F1 -> #4338CA)
-      const t = (px + py) / (2 * s);
-      let r = Math.round(99 * (1 - t) + 67 * t);
-      let g = Math.round(102 * (1 - t) + 56 * t);
-      let b = Math.round(241 * (1 - t) + 202 * t);
-
-      // White microphone capsule + cradle + stem
-      const dx = px - cx;
-      const micW = s * 0.115;
-      const micTop = s * 0.30;
-      const micBot = s * 0.48;
-      const clampedY = Math.max(micTop, Math.min(micBot, py));
-      const dCapsule = Math.hypot(dx, py - clampedY) - micW;
-
-      const arcCy = s * 0.47;
-      const arcR = s * 0.205;
-      const arcThick = Math.max(1.2, s * 0.036);
-      const dArc =
-        py >= arcCy - s * 0.02
-          ? Math.abs(Math.hypot(dx, py - arcCy) - arcR) - arcThick
-          : 999;
-
-      const dStem =
-        py >= arcCy + arcR - arcThick && py <= s * 0.78
-          ? Math.abs(dx) - arcThick
-          : 999;
-      const dBase =
-        Math.abs(py - s * 0.78) <= arcThick && Math.abs(dx) <= s * 0.14
-          ? 0
-          : 999;
-
-      const dFg = Math.min(dCapsule, dArc, dStem, dBase);
-      if (dFg < 0.8) {
-        const fgA = Math.max(0, Math.min(1, 0.8 - dFg));
-        r = Math.round(r * (1 - fgA) + 255 * fgA);
-        g = Math.round(g * (1 - fgA) + 255 * fgA);
-        b = Math.round(b * (1 - fgA) + 255 * fgA);
+      const strokeDistance = Math.min(...bars.map(({ x, halfHeight }) => {
+        const verticalOffset = Math.max(0, Math.abs(py - center) - halfHeight * size);
+        return Math.hypot(px - x * size, verticalOffset) - strokeRadius;
+      }));
+      const stroke = Math.max(0, Math.min(1, 0.5 - strokeDistance));
+      const border = Math.max(0, Math.min(1, boxDistance + borderWidth + 0.5));
+      const background = [25, 27, 30];
+      const outline = [84, 90, 101];
+      const waveform = [219, 224, 233];
+      const offset = (y * size + x) * 4;
+      for (let channel = 0; channel < 3; channel++) {
+        const tile = background[channel] * (1 - border) + outline[channel] * border;
+        pixels[offset + channel] = Math.round(tile * (1 - stroke) + waveform[channel] * stroke);
       }
-
-      const idx = (y * s + x) * 4;
-      buf[idx] = r;
-      buf[idx + 1] = g;
-      buf[idx + 2] = b;
-      buf[idx + 3] = Math.round(bgAlpha * 255);
+      pixels[offset + 3] = Math.round(alpha * 255);
     }
   }
-  return encodePng(size, size, buf);
+  return encodePng(size, size, pixels);
 }
 
 const png32 = renderIcon(32);
@@ -132,6 +110,9 @@ fs.writeFileSync(path.join(outDir, "icon.png"), png256);
 // Build multi-size ICO (PNG-in-ICO, natively supported on Windows Vista+)
 const images = [
   { size: 32, data: png32 },
+  { size: 16, data: renderIcon(16) },
+  { size: 24, data: renderIcon(24) },
+  { size: 48, data: renderIcon(48) },
   { size: 128, data: png128 },
   { size: 256, data: png256 },
 ];

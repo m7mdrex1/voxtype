@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   AppConfig,
   AudioDeviceInfo,
@@ -62,6 +63,35 @@ const historyDate = new Intl.DateTimeFormat(undefined, {
 });
 const saveBtn = document.getElementById("save-btn") as HTMLButtonElement;
 const settingsStatus = document.getElementById("settings-status") as HTMLParagraphElement;
+
+async function initWindowControls() {
+  const appWindow = getCurrentWindow();
+  if (await appWindow.isDecorated()) return;
+
+  const chrome = document.querySelector<HTMLElement>("#window-chrome")!;
+  const minimize = document.querySelector<HTMLButtonElement>("#window-minimize")!;
+  const maximize = document.querySelector<HTMLButtonElement>("#window-maximize")!;
+  const close = document.querySelector<HTMLButtonElement>("#window-close")!;
+  const [maximizeIcon, restoreIcon] = maximize.querySelectorAll("svg");
+
+  async function updateMaximizeButton() {
+    const maximized = await appWindow.isMaximized();
+    const label = maximized ? "Restore window" : "Maximize";
+    maximize.title = label;
+    maximize.setAttribute("aria-label", label);
+    maximizeIcon.toggleAttribute("hidden", maximized);
+    restoreIcon.toggleAttribute("hidden", !maximized);
+  }
+
+  const reportWindowError = (err: unknown) => showFeedback(`Couldn’t control the window. ${err}`);
+  minimize.addEventListener("click", () => void appWindow.minimize().catch(reportWindowError));
+  maximize.addEventListener("click", () => void appWindow.toggleMaximize().catch(reportWindowError));
+  close.addEventListener("click", () => void appWindow.close().catch(reportWindowError));
+  chrome.closest(".app-shell")!.classList.add("has-window-controls");
+  chrome.hidden = false;
+  await appWindow.onResized(() => void updateMaximizeButton().catch(reportWindowError));
+  await updateMaximizeButton();
+}
 
 async function initUpdates() {
   const navButton = document.querySelector<HTMLButtonElement>("#nav-updates")!;
@@ -736,3 +766,4 @@ async function init() {
 }
 
 void init().catch((err) => showFeedback(`Couldn’t load settings. ${err}`));
+void initWindowControls().catch((err) => showFeedback(`Couldn’t load window controls. ${err}`));

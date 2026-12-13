@@ -2,6 +2,16 @@
 
 Get public downloads from [GitHub Releases](https://github.com/m7mdrex1/voxtype/releases). The inventory below describes local artifacts in `<version>/windows-x64/`. Local binaries, installer signatures, and updater manifests are excluded from Git. Use the [handoff guide](../handoff/HANDOFF.md) to reproduce the build.
 
+## 2.1.3 · Windows x64
+
+| Local artifact under `2.1.3/windows-x64/` | SHA-256 |
+| --- | --- |
+| `VoxType_2.1.3_x64-setup.exe` | `1C8F3D11EAEC8D0348DC3935190BB21B6552E8027C369022CA21963404EC1CA9` |
+| `VoxType_2.1.3_x64-setup.exe.sig` | `64C1A432EB2A59EA6C51F9DEA4B21EE0DA3EC94FB74F22AB6FC2F9FC6ADB9EBA` |
+| `VoxType.exe` | `24522511A5BDDE603E39E631D9374182BC7714E9618D9CBD3FE18329307880B9` |
+
+The patch uses the five-bar waveform throughout Windows and embeds window controls in Settings. The local NSIS updater signature and installation were verified on Windows.
+
 ## 2.1.2 · Windows x64
 
 | Local artifact under `2.1.2/windows-x64/` | SHA-256 |
@@ -11,6 +21,8 @@ Get public downloads from [GitHub Releases](https://github.com/m7mdrex1/voxtype/
 | `VoxType.exe` | `B3029D8A76158CA49DAA0DDC7ABA63A70513097E530D391A6DA1E71D33E8C36E` |
 
 These hashes describe the local build. Confirm GitHub downloads against the [published SHA-256 checksums](https://github.com/m7mdrex1/voxtype/releases/download/v2.1.2/SHA256SUMS.txt). The GitHub-built installer passed signature verification and a Microsoft Defender scan. The local desktop build stayed running with real-time protection enabled. See the [handoff](../handoff/HANDOFF.md) for verification and remaining checks.
+
+The later waveform icon and title-bar changes have a local NSIS preview in the generated `app/src-tauri/target/release/bundle/nsis/` folder. Its installer SHA-256 is `0E57CAE85C69F3A6894BA95BC03E9846A8E35FA170CE4C89347EA755A1167E0A`. Use the published release for public downloads.
 
 ## 2.1.1 · Windows x64
 

@@ -71,16 +71,28 @@ button:disabled { cursor: default; }
 }
 
 .brand-mark {
-  display: grid;
-  place-items: center;
+  flex: none;
   inline-size: 25px;
   block-size: 25px;
-  border: 1px solid var(--line-strong);
-  border-radius: 5px;
-  color: var(--secondary);
 }
 
-.brand-mark .icon { inline-size: 16px; block-size: 16px; stroke-width: 1.8; }
+.app-shell.has-window-controls { grid-template-rows: auto minmax(0, 1fr) auto; }
+.window-chrome { display: flex; justify-content: space-between; min-inline-size: 0; user-select: none; }
+.window-drag-area { flex: 1; }
+.window-controls { display: flex; }
+.window-controls button {
+  display: grid;
+  place-items: center;
+  inline-size: 42px;
+  block-size: 34px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.window-controls button:hover { background: var(--raised); color: var(--ink); }
+.window-controls button:active { background: var(--line); }
+.window-controls button:focus-visible { outline-offset: -4px; }
+.window-controls .icon { inline-size: 14px; block-size: 14px; stroke-width: 1.2; }
 
 .tabs { display: grid; gap: 2px; margin-block-start: 22px; }
 
@@ -148,6 +160,7 @@ button:disabled { cursor: default; }
 }
 
 .page-heading { margin-block-end: 18px; }
+.has-window-controls .panel { padding-block-start: 10px; }
 .page-heading h1 {
   font: 650 27px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   letter-spacing: -.022em;
@@ -423,13 +436,14 @@ dialog p { color: var(--secondary); margin-block: 7px 18px; }
   .app-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
   .sidebar { grid-row: auto; padding: 11px 16px 7px; border-inline-end: 0; border-block-end: 1px solid var(--line); }
   .brand { padding-inline: 0; font-size: 17px; }
-  .brand-mark { inline-size: 27px; block-size: 27px; border-radius: 7px; }
-  .brand-mark .icon { inline-size: 16px; block-size: 16px; }
+  .brand-mark { inline-size: 27px; block-size: 27px; }
+  .window-chrome { position: absolute; inset-block-start: 0; inset-inline: 120px 0; }
   .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-block-start: 7px; }
   .tab { padding: 5px 8px; min-block-size: 32px; gap: 6px; }
   .tab .icon { inline-size: 15px; block-size: 15px; }
   .sidebar-platform { display: none; }
   .panel { padding: 21px 17px 26px; }
+  .has-window-controls .panel { padding-block-start: 21px; }
   .footer { padding-inline: 17px; }
   .page-heading { margin-block-end: 18px; }
 }

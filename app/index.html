@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>VoxType — Settings &amp; History</title>
+    <link rel="icon" type="image/png" href="/src-tauri/icons/32x32.png" />
     <link rel="stylesheet" href="/src/styles/main.css" />
   </head>
   <body>
@@ -23,7 +24,7 @@
     <div class="app-shell">
       <aside class="sidebar">
         <div class="brand">
-          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-wave"/></svg></span>
+          <img class="brand-mark" src="/src-tauri/icons/128x128.png" alt="" width="25" height="25" />
           <span>VoxType</span>
         </div>
         <nav class="tabs" aria-label="Settings">
@@ -48,6 +49,22 @@
           <span id="platform-badge"></span>
         </div>
       </aside>
+
+      <div id="window-chrome" class="window-chrome" hidden>
+        <div class="window-drag-area" data-tauri-drag-region></div>
+        <div role="group" aria-label="Window controls" class="window-controls">
+          <button type="button" id="window-minimize" aria-label="Minimize" title="Minimize">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg>
+          </button>
+          <button type="button" id="window-maximize" aria-label="Maximize" title="Maximize">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10v10H3z"/></svg>
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" hidden><path d="M2 5h9v9H2zM5 5V2h9v9h-3"/></svg>
+          </button>
+          <button type="button" id="window-close" aria-label="Close to tray" title="Close to tray">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>
+          </button>
+        </div>
+      </div>
 
       <main class="content" id="settings-content">
         <section id="tab-general" class="panel active" aria-labelledby="title-general">

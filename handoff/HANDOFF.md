@@ -52,6 +52,17 @@ GitHub Actions uses the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAUR
 
 ## Change history
 
+### 2026-12-13 · Package the waveform update as 2.1.3
+
+- Synchronized the npm, Cargo, and Tauri release versions. This patch contains the waveform branding and integrated Windows window controls from the preview below.
+- Built and verified the signed Windows x64 setup, then installed it over 2.1.2. The installed app showed the waveform logo and frameless Settings window. The existing settings and history hashes matched across installation. Microsoft Defender found no threats in the setup, portable binary, or installed executable with real-time protection enabled. The frontend build, Rust formatting, and ten Rust tests passed.
+
+### 2026-12-13 · Waveform app icon and Windows window controls
+
+- Replaced the microphone icon with the five-bar waveform from Settings. The Settings header, tray, Windows executable, and NSIS installer assets use the same mark. Regenerate the PNG and multi-resolution ICO files with `node scripts/generate-icons.mjs` from `app/`.
+- Hid the native Windows Settings title bar before creating the window. Added a drag area and keyboard-accessible minimize, maximize, restore, and close-to-tray controls in the app. The Windows permissions apply only to the Settings window.
+- Built the Windows executable and a local NSIS preview. Microsoft Defender found no threats in the installer with real-time protection enabled. Verified the embedded executable and installer icons, and exercised the window controls and layout at 940, 620, and 390 CSS pixels in Windows WebView2. The existing installation was restarted after isolated testing. The preview was not installed or published.
+
 ### 2026-12-13 · Publish the public 2.1.2 release
 
 - Added setup, usage, and troubleshooting documentation plus public screenshots captured with synthetic data. Added contributor instructions, private security reporting guidance, and a bug report form. Added strict Clippy to the Windows CI job.

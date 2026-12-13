@@ -778,6 +778,22 @@ pub fn run() {
     #[cfg(target_os = "windows")]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
+    let context = tauri::generate_context!();
+    #[cfg(target_os = "windows")]
+    let context = {
+        let mut context = context;
+        if let Some(settings) = context
+            .config_mut()
+            .app
+            .windows
+            .iter_mut()
+            .find(|window| window.label == "main")
+        {
+            settings.decorations = false;
+        }
+        context
+    };
+
     builder
         .manage(app_state.clone())
         .invoke_handler(tauri::generate_handler![
@@ -902,6 +918,6 @@ pub fn run() {
 
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running VoxType");
 }
